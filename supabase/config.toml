@@ -1,0 +1,5 @@
+# Konfigurasi minimal untuk Supabase CLI (opsional; proyek juga bisa disiapkan lewat dashboard).
+project_id = "moneva"
+
+[functions.moneva-ai]
+verify_jwt = true

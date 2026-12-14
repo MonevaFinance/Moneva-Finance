@@ -1,0 +1,353 @@
+-- =====================================================================
+-- Moneva · skema database Supabase
+-- DIBUAT OTOMATIS oleh scripts/gen-sql.mjs dari js/schema.js. Jangan ubah manual.
+-- =====================================================================
+create extension if not exists pgcrypto;
+
+-- ---------- updated_at ----------
+create or replace function public.moneva_touch() returns trigger language plpgsql set search_path = '' as $$
+begin new.updated_at = now(); return new; end $$;
+
+-- ---------- buku (ruang keuangan) & anggota ----------
+create table if not exists public.books (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  name text not null,
+  mode text not null check (mode in ('personal','bendahara','umkm')),
+  sector text check (sector is null or sector in ('fnb','retail','jasa')),
+  currency text not null default 'IDR',
+  settings jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create trigger books_touch before update on public.books for each row execute function public.moneva_touch();
+
+create table if not exists public.book_members (
+  book_id uuid not null references public.books(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  role text not null default 'editor' check (role in ('owner','editor','viewer')),
+  created_at timestamptz not null default now(),
+  primary key (book_id, user_id)
+);
+create index if not exists book_members_user_idx on public.book_members(user_id);
+
+create or replace function public.is_book_member(p_book uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.book_members m where m.book_id = p_book and m.user_id = auth.uid());
+$$;
+create or replace function public.can_edit_book(p_book uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.book_members m where m.book_id = p_book and m.user_id = auth.uid() and m.role in ('owner','editor'));
+$$;
+
+-- pemilik otomatis menjadi anggota berperan 'owner'
+create or replace function public.books_add_owner() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.book_members(book_id, user_id, role) values (new.id, new.owner_id, 'owner') on conflict do nothing;
+  return new;
+end $$;
+create trigger books_owner_member after insert on public.books for each row execute function public.books_add_owner();
+
+alter table public.books enable row level security;
+alter table public.book_members enable row level security;
+create policy "books_select" on public.books for select using (owner_id = auth.uid() or public.is_book_member(id));
+create policy "books_insert" on public.books for insert with check (owner_id = auth.uid());
+create policy "books_update" on public.books for update using (public.can_edit_book(id)) with check (public.can_edit_book(id));
+create policy "books_delete" on public.books for delete using (owner_id = auth.uid());
+create policy "members_select" on public.book_members for select using (public.is_book_member(book_id));
+create policy "members_delete" on public.book_members for delete using (
+  user_id = auth.uid() or exists (select 1 from public.books b where b.id = book_id and b.owner_id = auth.uid())
+);
+
+-- undang anggota lewat email (hanya pemilik buku)
+create or replace function public.invite_member(p_book uuid, p_email text, p_role text default 'editor') returns uuid
+language plpgsql security definer set search_path = public, auth as $$
+declare v_user uuid;
+begin
+  if not exists (select 1 from public.books where id = p_book and owner_id = auth.uid()) then
+    raise exception 'Hanya pemilik buku yang dapat mengundang anggota';
+  end if;
+  if p_role not in ('editor','viewer') then raise exception 'Peran tidak valid'; end if;
+  select id into v_user from auth.users where lower(email) = lower(trim(p_email));
+  if v_user is null then raise exception 'Email belum terdaftar di Moneva. Minta anggota mendaftar dulu.'; end if;
+  insert into public.book_members(book_id, user_id, role) values (p_book, v_user, p_role)
+    on conflict (book_id, user_id) do update set role = excluded.role;
+  return v_user;
+end $$;
+
+create or replace function public.book_members_list(p_book uuid) returns table(user_id uuid, email text, role text)
+language sql stable security definer set search_path = public, auth as $$
+  select m.user_id, u.email::text, m.role from public.book_members m join auth.users u on u.id = m.user_id
+  where m.book_id = p_book and public.is_book_member(p_book) order by m.created_at;
+$$;
+
+-- fungsi hanya untuk pengguna yang sudah masuk; fungsi trigger tidak bisa dipanggil lewat API
+revoke execute on function public.is_book_member(uuid) from public, anon;
+revoke execute on function public.can_edit_book(uuid) from public, anon;
+revoke execute on function public.invite_member(uuid, text, text) from public, anon;
+revoke execute on function public.book_members_list(uuid) from public, anon;
+revoke execute on function public.books_add_owner() from public, anon, authenticated;
+grant execute on function public.is_book_member(uuid) to authenticated;
+grant execute on function public.can_edit_book(uuid) to authenticated;
+grant execute on function public.invite_member(uuid, text, text) to authenticated;
+grant execute on function public.book_members_list(uuid) to authenticated;
+
+-- ---------- wallets ----------
+create table if not exists public.wallets (
+  id uuid primary key default gen_random_uuid(),
+  book_id uuid not null references public.books(id) on delete cascade,
+  name text not null,
+  kind text,
+  opening numeric default 0,
+  color text,
+  archived boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists wallets_book_idx on public.wallets(book_id);
+create trigger wallets_touch before update on public.wallets for each row execute function public.moneva_touch();
+alter table public.wallets enable row level security;
+create policy "wallets_select" on public.wallets for select using (public.is_book_member(book_id));
+create policy "wallets_insert" on public.wallets for insert with check (public.can_edit_book(book_id));
+create policy "wallets_update" on public.wallets for update using (public.can_edit_book(book_id)) with check (public.can_edit_book(book_id));
+create policy "wallets_delete" on public.wallets for delete using (public.can_edit_book(book_id));
+
+-- ---------- pockets ----------
+create table if not exists public.pockets (
+  id uuid primary key default gen_random_uuid(),
+  book_id uuid not null references public.books(id) on delete cascade,
+  name text not null,
+  budget numeric default 0,
+  color text,
+  icon text,
+  archived boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists pockets_book_idx on public.pockets(book_id);
+create trigger pockets_touch before update on public.pockets for each row execute function public.moneva_touch();
+alter table public.pockets enable row level security;
+create policy "pockets_select" on public.pockets for select using (public.is_book_member(book_id));
+create policy "pockets_insert" on public.pockets for insert with check (public.can_edit_book(book_id));
+create policy "pockets_update" on public.pockets for update using (public.can_edit_book(book_id)) with check (public.can_edit_book(book_id));
+create policy "pockets_delete" on public.pockets for delete using (public.can_edit_book(book_id));
+
+-- ---------- categories ----------
+create table if not exists public.categories (
+  id uuid primary key default gen_random_uuid(),
+  book_id uuid not null references public.books(id) on delete cascade,
+  name text not null,
+  type text,
+  kind text,
+  color text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists categories_book_idx on public.categories(book_id);
+create trigger categories_touch before update on public.categories for each row execute function public.moneva_touch();
+alter table public.categories enable row level security;
+create policy "categories_select" on public.categories for select using (public.is_book_member(book_id));
+create policy "categories_insert" on public.categories for insert with check (public.can_edit_book(book_id));
+create policy "categories_update" on public.categories for update using (public.can_edit_book(book_id)) with check (public.can_edit_book(book_id));
+create policy "categories_delete" on public.categories for delete using (public.can_edit_book(book_id));
+
+-- ---------- products ----------
+create table if not exists public.products (
+  id uuid primary key default gen_random_uuid(),
+  book_id uuid not null references public.books(id) on delete cascade,
+  name text not null,
+  category text,
+  price numeric default 0,
+  cost numeric default 0,
+  archived boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists products_book_idx on public.products(book_id);
+create trigger products_touch before update on public.products for each row execute function public.moneva_touch();
+alter table public.products enable row level security;
+create policy "products_select" on public.products for select using (public.is_book_member(book_id));
+create policy "products_insert" on public.products for insert with check (public.can_edit_book(book_id));
+create policy "products_update" on public.products for update using (public.can_edit_book(book_id)) with check (public.can_edit_book(book_id));
+create policy "products_delete" on public.products for delete using (public.can_edit_book(book_id));
+
+-- ---------- transactions ----------
+create table if not exists public.transactions (
+  id uuid primary key default gen_random_uuid(),
+  book_id uuid not null references public.books(id) on delete cascade,
+  date timestamptz default now() not null,
+  type text not null,
+  amount numeric default 0 not null,
+  wallet_id uuid,
+  to_wallet_id uuid,
+  pocket_id uuid,
+  goal_id uuid,
+  category text,
+  kind text,
+  note text,
+  merchant text,
+  items jsonb default '[]'::jsonb,
+  source text,
+  channel text,
+  method text,
+  division text,
+  customer text,
+  ref_no text,
+  receipt text,
+  created_by uuid default auth.uid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists transactions_book_idx on public.transactions(book_id);
+create trigger transactions_touch before update on public.transactions for each row execute function public.moneva_touch();
+alter table public.transactions enable row level security;
+create policy "transactions_select" on public.transactions for select using (public.is_book_member(book_id));
+create policy "transactions_insert" on public.transactions for insert with check (public.can_edit_book(book_id));
+create policy "transactions_update" on public.transactions for update using (public.can_edit_book(book_id)) with check (public.can_edit_book(book_id));
+create policy "transactions_delete" on public.transactions for delete using (public.can_edit_book(book_id));
+
+-- ---------- journals ----------
+create table if not exists public.journals (
+  id uuid primary key default gen_random_uuid(),
+  book_id uuid not null references public.books(id) on delete cascade,
+  date timestamptz default now(),
+  mood integer,
+  tags jsonb default '[]'::jsonb,
+  content text,
+  ai_reflection text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists journals_book_idx on public.journals(book_id);
+create trigger journals_touch before update on public.journals for each row execute function public.moneva_touch();
+alter table public.journals enable row level security;
+create policy "journals_select" on public.journals for select using (public.is_book_member(book_id));
+create policy "journals_insert" on public.journals for insert with check (public.can_edit_book(book_id));
+create policy "journals_update" on public.journals for update using (public.can_edit_book(book_id)) with check (public.can_edit_book(book_id));
+create policy "journals_delete" on public.journals for delete using (public.can_edit_book(book_id));
+
+-- ---------- wishes ----------
+create table if not exists public.wishes (
+  id uuid primary key default gen_random_uuid(),
+  book_id uuid not null references public.books(id) on delete cascade,
+  name text,
+  price numeric,
+  reason text,
+  wait_until timestamptz,
+  status text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists wishes_book_idx on public.wishes(book_id);
+create trigger wishes_touch before update on public.wishes for each row execute function public.moneva_touch();
+alter table public.wishes enable row level security;
+create policy "wishes_select" on public.wishes for select using (public.is_book_member(book_id));
+create policy "wishes_insert" on public.wishes for insert with check (public.can_edit_book(book_id));
+create policy "wishes_update" on public.wishes for update using (public.can_edit_book(book_id)) with check (public.can_edit_book(book_id));
+create policy "wishes_delete" on public.wishes for delete using (public.can_edit_book(book_id));
+
+-- ---------- goals ----------
+create table if not exists public.goals (
+  id uuid primary key default gen_random_uuid(),
+  book_id uuid not null references public.books(id) on delete cascade,
+  name text not null,
+  target numeric default 0,
+  deadline date,
+  icon text,
+  color text,
+  remind text,
+  remind_day integer,
+  done boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists goals_book_idx on public.goals(book_id);
+create trigger goals_touch before update on public.goals for each row execute function public.moneva_touch();
+alter table public.goals enable row level security;
+create policy "goals_select" on public.goals for select using (public.is_book_member(book_id));
+create policy "goals_insert" on public.goals for insert with check (public.can_edit_book(book_id));
+create policy "goals_update" on public.goals for update using (public.can_edit_book(book_id)) with check (public.can_edit_book(book_id));
+create policy "goals_delete" on public.goals for delete using (public.can_edit_book(book_id));
+
+-- ---------- bills ----------
+create table if not exists public.bills (
+  id uuid primary key default gen_random_uuid(),
+  book_id uuid not null references public.books(id) on delete cascade,
+  title text not null,
+  amount numeric,
+  due_date date,
+  repeat text default 'none',
+  kind text,
+  counterpart text,
+  remind_days integer default 3,
+  paid jsonb default '[]'::jsonb,
+  wallet_id uuid,
+  note text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists bills_book_idx on public.bills(book_id);
+create trigger bills_touch before update on public.bills for each row execute function public.moneva_touch();
+alter table public.bills enable row level security;
+create policy "bills_select" on public.bills for select using (public.is_book_member(book_id));
+create policy "bills_insert" on public.bills for insert with check (public.can_edit_book(book_id));
+create policy "bills_update" on public.bills for update using (public.can_edit_book(book_id)) with check (public.can_edit_book(book_id));
+create policy "bills_delete" on public.bills for delete using (public.can_edit_book(book_id));
+
+-- ---------- splits ----------
+create table if not exists public.splits (
+  id uuid primary key default gen_random_uuid(),
+  book_id uuid not null references public.books(id) on delete cascade,
+  date timestamptz default now(),
+  title text,
+  people jsonb,
+  items jsonb,
+  tax_pct numeric,
+  service_pct numeric,
+  discount numeric,
+  result jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists splits_book_idx on public.splits(book_id);
+create trigger splits_touch before update on public.splits for each row execute function public.moneva_touch();
+alter table public.splits enable row level security;
+create policy "splits_select" on public.splits for select using (public.is_book_member(book_id));
+create policy "splits_insert" on public.splits for insert with check (public.can_edit_book(book_id));
+create policy "splits_update" on public.splits for update using (public.can_edit_book(book_id)) with check (public.can_edit_book(book_id));
+create policy "splits_delete" on public.splits for delete using (public.can_edit_book(book_id));
+
+-- ---------- budgets ----------
+create table if not exists public.budgets (
+  id uuid primary key default gen_random_uuid(),
+  book_id uuid not null references public.books(id) on delete cascade,
+  category text not null,
+  amount numeric default 0,
+  period text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists budgets_book_idx on public.budgets(book_id);
+create trigger budgets_touch before update on public.budgets for each row execute function public.moneva_touch();
+alter table public.budgets enable row level security;
+create policy "budgets_select" on public.budgets for select using (public.is_book_member(book_id));
+create policy "budgets_insert" on public.budgets for insert with check (public.can_edit_book(book_id));
+create policy "budgets_update" on public.budgets for update using (public.can_edit_book(book_id)) with check (public.can_edit_book(book_id));
+create policy "budgets_delete" on public.budgets for delete using (public.can_edit_book(book_id));
+
+create index if not exists transactions_book_date_idx on public.transactions(book_id, date desc);
+
+-- ---------- penyimpanan foto struk (privat) ----------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('receipts', 'receipts', false, 5242880, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do nothing;
+
+create or replace function public.receipt_book(p_name text) returns uuid
+language sql immutable set search_path = '' as $$
+  select case when split_part(p_name, '/', 1) ~ '^[0-9a-f-]{36}$' then split_part(p_name, '/', 1)::uuid else null end;
+$$;
+create policy "receipts_select" on storage.objects for select to authenticated using (bucket_id = 'receipts' and public.is_book_member(public.receipt_book(name)));
+create policy "receipts_insert" on storage.objects for insert to authenticated with check (bucket_id = 'receipts' and public.can_edit_book(public.receipt_book(name)));
+create policy "receipts_update" on storage.objects for update to authenticated using (bucket_id = 'receipts' and public.can_edit_book(public.receipt_book(name)));
+create policy "receipts_delete" on storage.objects for delete to authenticated using (bucket_id = 'receipts' and public.can_edit_book(public.receipt_book(name)));

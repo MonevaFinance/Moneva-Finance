@@ -1,0 +1,13 @@
+{
+  "name": "moneva-finance",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Moneva: aplikasi keuangan pribadi, bendahara, dan UMKM (PWA tanpa build + Supabase + Gemini)",
+  "type": "module",
+  "scripts": {
+    "serve": "python3 -m http.server 5173",
+    "check:i18n": "node scripts/extract-keys.mjs --strict",
+    "gen:sql": "node scripts/gen-sql.mjs",
+    "sync:prompts": "node scripts/sync-prompts.mjs"
+  }
+}

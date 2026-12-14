@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Moneva · Keuangan Pribadi, Bendahara & UMKM</title>
+  <meta name="description" content="Moneva: satu aplikasi keuangan untuk pribadi, bendahara organisasi, dan UMKM. Scan struk, catat dengan suara, split bill, jurnal mindful, peringatan belanja impulsif, dan laporan Excel estetik otomatis.">
+  <meta name="theme-color" content="#F3E8E0">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg">
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css">
+  <script>
+    try { var th = localStorage.getItem('moneva.theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); document.documentElement.dataset.theme = th; } catch (e) {}
+  </script>
+</head>
+<body>
+  <div id="app"><div class="loading" style="min-height:100vh"><span class="spinner"></span></div></div>
+  <noscript>Moneva membutuhkan JavaScript.</noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
