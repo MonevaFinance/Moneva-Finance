@@ -2,7 +2,7 @@
 import * as db from '../db.js';
 import { t, getLang } from '../i18n.js';
 import { icon } from '../icons.js';
-import { coverSVG } from '../covers.js';
+import { coverSVG, star } from '../covers.js';
 import { esc, rpShort, pct, num, sum, toDate } from '../util.js';
 import { txs, isSale, cogsOf, totalBalance, goalSaved } from '../analytics.js';
 import { UMKM } from '../personas.js';
@@ -48,9 +48,9 @@ export function show() {
     <div class="content">
       <div class="eyebrow">${esc(eyebrow)}</div>
       <h1>${esc(words.join(' '))}${last ? `<em>${esc(last)}</em>` : ''}</h1>
-      <div class="orn">··· ◆ ···</div>
+      <div class="orn">··· ${star(15)} ···</div>
       <p class="tag">${esc(tagline)}<small>${esc(sub)}</small></p>
-      <div class="kpis">${k.map(([l, v]) => `<div><small>◆ ${esc(l)}</small><b class="num">${esc(v)}</b></div>`).join('')}</div>
+      <div class="kpis">${k.map(([l, v]) => `<div><small>${star(10)} ${esc(l)}</small><b class="num">${esc(v)}</b></div>`).join('')}</div>
       <button class="btn ${th === 'dark' ? 'gold' : 'primary'} cta" data-open>${t('Buka Dashboard')} ${icon('chevronR', 18)}</button>
       <div class="foot">${db.state.mode === 'cloud' ? t('Tersinkron dengan akun {e}', { e: esc(db.state.user?.email || '') }) : t('Mode lokal · data tersimpan di perangkat ini')}</div>
     </div>`;

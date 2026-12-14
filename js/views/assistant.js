@@ -1,7 +1,7 @@
 // Asisten AI: evaluasi pola keuangan, peringatan impulsif, narasi LPJ, dan "next move" UMKM.
 import * as db from '../db.js';
 import { t } from '../i18n.js';
-import { icon, art } from '../icons.js';
+import { icon } from '../icons.js';
 import { toast } from '../ui.js';
 import { esc } from '../util.js';
 import { ai, aiAvailable } from '../ai.js';
@@ -22,16 +22,16 @@ export function render() {
   const b = db.book();
   const msgs = load();
   const rules = b.mode === 'personal' ? impulseWarnings().map(w => `• ${w.title}: ${w.text}`) : b.mode === 'umkm' ? nextMoves().map(m => `• ${m.title}: ${m.text}`) : [];
-  return `<div class="page-h"><h1>${t('Asisten AI')}</h1><div class="r">${msgs.length ? `<button class="btn sm ghost" data-clear>${t('Mulai ulang')}</button>` : ''}</div></div>
+  return `<div class="page-h"><h1>${t('Tanya Mobi')}</h1><div class="r">${msgs.length ? `<button class="btn sm ghost" data-clear>${t('Mulai ulang')}</button>` : ''}</div></div>
   <div class="grid g-wide">
     <section class="card" style="display:flex;flex-direction:column;min-height:60vh">
       <div class="chat grow" data-chat>
-        ${!msgs.length ? `<div class="empty" style="padding-top:10px">${art('trend', 76)}<b>${t('Halo! Aku Asisten Moneva.')}</b><div>${b.mode === 'umkm' ? t('Aku membaca pola penjualan, margin, dan biaya usahamu untuk menyarankan langkah bisnis berikutnya.') : b.mode === 'bendahara' ? t('Aku membantu merapikan laporan, memantau RAB, dan menyusun narasi LPJ.') : t('Aku membaca pola belanja & jurnalmu untuk membantu lebih sadar, bukan menghakimi.')}</div></div>` : ''}
-        ${msgs.map(m => `<div class="msg ${m.role === 'user' ? 'me' : 'ai'}">${esc(m.text)}</div>`).join('')}
-        ${busy ? `<div class="msg ai"><span class="spinner" style="width:16px;height:16px;display:inline-block;vertical-align:middle"></span> ${t('Sedang berpikir…')}</div>` : ''}
+        ${!msgs.length ? `<div class="empty" style="padding-top:10px"><img class="mobi-hero" src="assets/brand/mobi.png" alt="Mobi"><b>${t('Halo! Aku Mobi, asisten keuangan Moneva.')}</b><div>${b.mode === 'umkm' ? t('Aku membaca pola penjualan, margin, dan biaya usahamu untuk menyarankan langkah bisnis berikutnya.') : b.mode === 'bendahara' ? t('Aku membantu merapikan laporan, memantau RAB, dan menyusun narasi LPJ.') : t('Aku membaca pola belanja & jurnalmu untuk membantu lebih sadar, bukan menghakimi.')}</div></div>` : ''}
+        ${msgs.map(m => m.role === 'user' ? `<div class="msg me">${esc(m.text)}</div>` : `<div class="msg-row"><span class="avatar"><img src="assets/brand/mobi-head.png" alt="Mobi"></span><div class="msg ai">${esc(m.text)}</div></div>`).join('')}
+        ${busy ? `<div class="msg-row"><span class="avatar"><img src="assets/brand/mobi-head.png" alt=""></span><div class="msg ai"><span class="spinner" style="width:16px;height:16px;display:inline-block;vertical-align:middle"></span> ${t('Mobi sedang berpikir…')}</div></div>` : ''}
       </div>
       <div class="suggest mt">${suggestions(b.mode).map(s => `<button class="chip soft" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
-      <form class="row mt" data-f><input class="input grow" name="q" placeholder="${t('Tanya apa saja tentang keuanganmu…')}" autocomplete="off" ${busy ? 'disabled' : ''}><button class="btn primary" ${busy ? 'disabled' : ''}>${icon('send', 17)}</button></form>
+      <form class="row mt" data-f><input class="input grow" name="q" placeholder="${t('Tanya Mobi apa saja tentang keuanganmu…')}" autocomplete="off" ${busy ? 'disabled' : ''}><button class="btn primary" ${busy ? 'disabled' : ''}>${icon('send', 17)}</button></form>
       ${!aiAvailable() ? `<p class="note">${icon('info', 13)} ${t('AI belum aktif. Masuk akun cloud, atau isi API key Gemini pribadi di Pengaturan.')} <a href="#/settings">${t('Buka Pengaturan')}</a></p>` : `<p class="note">${t('Jawaban AI bisa keliru. Bukan nasihat investasi berlisensi.')}</p>`}
     </section>
     <section class="card" style="align-self:start"><div class="card-h"><div><div class="t">${b.mode === 'umkm' ? t('Next move otomatis') : b.mode === 'personal' ? t('Sinyal perilaku') : t('Catatan')}</div><div class="s">${t('Berbasis aturan, tanpa AI')}</div></div></div>

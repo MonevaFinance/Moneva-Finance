@@ -2,7 +2,7 @@
 import * as db from '../db.js';
 import { t, getLang } from '../i18n.js';
 import { icon, art } from '../icons.js';
-import { logoMark } from '../covers.js';
+import { logoFull, star } from '../covers.js';
 import { esc, uid } from '../util.js';
 import { PERSONAL, BENDAHARA, UMKM, PALETTE } from '../personas.js';
 import { seedBook } from '../seed.js';
@@ -28,7 +28,7 @@ function draw(root) {
   const steps = `<div class="steps">${[1, 2, 3].map(i => `<i class="${st.step >= i ? 'on' : ''}"></i>`).join('')}</div>`;
   let body = '';
   if (st.step === 0) {
-    body = `<div class="hero">${logoMark(56)}<h1>Mone<i>va</i></h1><div class="orn-line">◆</div>
+    body = `<div class="hero">${logoFull()}<h1 class="sr">Moneva</h1><div class="orn-line">${star(16)}</div>
       <p>${t('Satu tempat untuk keuangan pribadi, kas organisasi, dan pembukuan usaha. Catat lewat foto struk atau suara, sadari pola belanja emosional, dan dapatkan laporan Excel yang rapi otomatis.')}</p></div>
       <div class="grid g3 mb">
         ${feature('camera', t('Catat tanpa ribet'), t('Scan struk, perintah suara, dan split bill.'))}
@@ -117,7 +117,7 @@ async function createBook({ name, org, event, income, seed }) {
   if (seed) {
     const data = seedBook(book);
     if (data.settings) await db.updateBook(book.id, { settings: { ...data.settings, ...Object.fromEntries(Object.entries(settings).filter(([, v]) => v)) } });
-    for (const tbl of ['wallets', 'pockets', 'products', 'goals', 'budgets', 'bills', 'wishes', 'journals', 'transactions']) {
+    for (const tbl of ['wallets', 'pockets', 'products', 'goals', 'budgets', 'bills', 'wishes', 'journals', 'transactions', 'ledger']) {
       if (data[tbl]?.length) await db.addMany(tbl, data[tbl]);
     }
   } else {

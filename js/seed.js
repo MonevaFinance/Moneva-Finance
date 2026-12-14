@@ -139,10 +139,48 @@ function seedBendahara(book) {
     { id: uid(), book_id: B, title: 'Termin 2 sponsor Kopi Senja', amount: 2500000, due_date: ymd(addDays(now, 4)), repeat: 'none', kind: 'receivable', counterpart: 'Kopi Senja Nusantara', remind_days: 3, paid: [], wallet_id: rek.id },
     { id: uid(), book_id: B, title: 'Iuran anggota bulanan', amount: 1500000, due_date: ymd(new Date(now.getFullYear(), now.getMonth(), 3)), repeat: 'monthly', kind: 'receivable', counterpart: 'Anggota', remind_days: 2, paid: [], wallet_id: kas.id },
   ];
+  const yEnd = new Date(now.getFullYear(), 11, 31, 23).toISOString();
+  const ledger = [
+    { id: uid(), book_id: B, date: at(addDays(now, -5), 10), ref_no: 'JU-001', memo: 'Pengakuan piutang termin 2 sponsor Kopi Senja (belum diterima)', kind: 'umum', template: '', lines: [{ acc: 'std:piutang', debit: 2500000, credit: 0 }, { acc: 'r:Sponsor', debit: 0, credit: 2500000 }] },
+    { id: uid(), book_id: B, date: yEnd, ref_no: 'AJP-001', memo: 'Tagihan konsumsi rapat evaluasi yang belum dibayar', kind: 'penyesuaian', template: 'bmhd', lines: [{ acc: 'e:Konsumsi', debit: 850000, credit: 0 }, { acc: 'std:bmhd', debit: 0, credit: 850000 }] },
+  ];
   return {
-    wallets, budgets, transactions: tx, bills,
+    wallets, budgets, transactions: tx, bills, ledger,
     settings: { org_name: 'Himpunan Mahasiswa Seni & Budaya', event: 'Festival Budaya Nusantara 2026', period: `${ymd(start)} – ${ymd(addDays(now, 14))}`, ketua: 'Raka Pratama', bendahara: 'Alya Putri', sekretaris: 'Nadia Salsabila', place: 'Yogyakarta' },
   };
+}
+
+// Arus kas antar-dompet yang wajar: saldo QRIS dicairkan ke rekening tiap pekan,
+// dan bila sebuah dompet kurang untuk membayar, dana dipindahkan dulu dari dompet lain.
+function settleWallets(tx, wallets, { sweepFrom = [], to, B }) {
+  tx.sort((a, b) => new Date(a.date) - new Date(b.date));
+  const bal = Object.fromEntries(wallets.map(w => [w.id, Number(w.opening) || 0]));
+  const name = Object.fromEntries(wallets.map(w => [w.id, w.name]));
+  const extra = [];
+  const move = (from, toW, amount, date, note) => { if (amount <= 0) return; bal[from] -= amount; bal[toW] += amount; extra.push({ id: uid(), book_id: B, date, type: 'transfer', amount, wallet_id: from, to_wallet_id: toW, category: 'Transfer', source: 'manual', note }); };
+  let nextSweep = null;
+  for (const x of tx) {
+    const d = new Date(x.date);
+    if (!nextSweep) { nextSweep = new Date(d); nextSweep.setDate(d.getDate() + ((7 - d.getDay()) % 7)); nextSweep.setHours(22, 0, 0, 0); }
+    while (d > nextSweep) {
+      for (const w of sweepFrom) move(w, to, Math.floor(bal[w] / 1000) * 1000, nextSweep.toISOString(), `Pencairan saldo ${name[w]} ke ${name[to]}`);
+      nextSweep = new Date(nextSweep); nextSweep.setDate(nextSweep.getDate() + 7);
+    }
+    if (x.type === 'expense' && bal[x.wallet_id] < x.amount) {
+      const need = Math.ceil((x.amount - bal[x.wallet_id] + 500000) / 100000) * 100000;
+      let left = need;
+      for (const src of wallets.filter(w => w.id !== x.wallet_id).sort((a, b) => bal[b.id] - bal[a.id])) {
+        const amt = Math.min(left, Math.max(0, Math.floor(bal[src.id] / 1000) * 1000)); if (!amt) continue;
+        move(src.id, x.wallet_id, amt, new Date(d.getTime() - 30 * 60000).toISOString(), x.wallet_id === to ? `Setor ke ${name[to]}` : `Ambil dana untuk ${x.category || 'belanja'}`);
+        left -= amt; if (left <= 0) break;
+      }
+    }
+    if (x.type === 'income') bal[x.wallet_id] += x.amount;
+    else if (x.type === 'expense') bal[x.wallet_id] -= x.amount;
+    else if (x.type === 'transfer') { bal[x.wallet_id] -= x.amount; bal[x.to_wallet_id] += x.amount; }
+  }
+  tx.push(...extra);
+  tx.sort((a, b) => new Date(a.date) - new Date(b.date));
 }
 
 // ---------------- UMKM ----------------
@@ -205,6 +243,7 @@ function seedUmkm(book) {
     if (pk <= now && sector !== 'jasa') add({ date: at(pk, 9), type: 'expense', amount: r.round(ms.rev * 0.015, 1000), wallet_id: laci.id, category: 'Kemasan', source: 'manual', note: 'Kemasan & kantong' });
     if (pk <= now && sector === 'retail') add({ date: at(pk, 16), type: 'expense', amount: r.round(ms.rev * 0.012, 1000), wallet_id: rek.id, category: 'Retur & Refund', source: 'manual', note: 'Retur ukuran tidak pas' });
   }
+  settleWallets(tx, wallets, { sweepFrom: [qris.id], to: rek.id, B });
   const nm = (n) => ymd(new Date(now.getFullYear(), now.getMonth(), n));
   const bills = [
     { id: uid(), book_id: B, title: fixed[1][0], amount: fixed[1][1], due_date: nm(5), repeat: 'monthly', kind: 'bill', counterpart: 'Pemilik tempat', remind_days: 5, paid: [], wallet_id: rek.id },
@@ -213,5 +252,13 @@ function seedUmkm(book) {
     { id: uid(), book_id: B, title: sector === 'jasa' ? 'Piutang klien desain' : 'Piutang pesanan katering kantor', amount: 3200000, due_date: ymd(addDays(now, 7)), repeat: 'none', kind: 'receivable', counterpart: 'PT Maju Bersama', remind_days: 2, paid: [], wallet_id: rek.id },
   ];
   for (const b of bills) if (b.repeat === 'monthly') { for (let i = 1; i <= 11; i++) b.paid.push(ymd(addMonths(b.due_date, -i))); if (new Date(b.due_date) < addDays(now, -1)) b.paid.push(b.due_date); }
-  return { wallets, products, transactions: tx, bills, settings: { owner: '', city: '' } };
+  const eq = { fnb: ['Oven & kompor gas', 6000000], retail: ['Etalase & rak display', 4800000], jasa: ['Mesin cuci & pengering', 9600000] }[sector] || ['Peralatan', 6000000];
+  const bought = addMonths(start, 2);
+  const months = Math.max(1, 12 - bought.getMonth());
+  const dep = Math.round(eq[1] / 4 * months / 12);
+  const ledger = [
+    { id: uid(), book_id: B, date: at(bought, 10), ref_no: 'JU-001', memo: `Pembelian ${eq[0].toLowerCase()} secara kredit`, kind: 'umum', template: '', lines: [{ acc: 'std:peralatan', debit: eq[1], credit: 0 }, { acc: 'std:utang', debit: 0, credit: eq[1] }] },
+    { id: uid(), book_id: B, date: new Date(now.getFullYear(), 11, 31, 23).toISOString(), ref_no: 'AJP-001', memo: 'Penyusutan peralatan', kind: 'penyesuaian', template: 'penyusutan', lines: [{ acc: 'std:bpenyusutan', debit: dep, credit: 0 }, { acc: 'std:akum', debit: 0, credit: dep }] },
+  ];
+  return { wallets, products, transactions: tx, bills, ledger, settings: { owner: '', city: '' } };
 }

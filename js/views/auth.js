@@ -2,14 +2,14 @@
 import * as db from '../db.js';
 import { t } from '../i18n.js';
 import { icon } from '../icons.js';
-import { logoMark } from '../covers.js';
+import { logoFull } from '../covers.js';
 import { esc } from '../util.js';
 import { toast } from '../ui.js';
 
 let mode = 'in';
 export function show(root) {
   root.innerHTML = `<div class="onb"><div class="box" style="max-width:440px">
-    <div class="hero">${logoMark(52)}<h1 style="font-size:52px">Mone<i>va</i></h1><p>${t('Masuk agar data tersinkron di HP & laptop, dan bisa dibagikan ke tim bendahara.')}</p></div>
+    <div class="hero">${logoFull()}<h1 class="sr">Moneva</h1><p>${t('Masuk agar data tersinkron di HP & laptop, dan bisa dibagikan ke tim bendahara.')}</p></div>
     <form class="card" data-f>
       <div class="seg mb"><button type="button" class="${mode === 'in' ? 'on' : ''}" data-m="in">${t('Masuk')}</button><button type="button" class="${mode === 'up' ? 'on' : ''}" data-m="up">${t('Daftar')}</button></div>
       <label class="field"><span>Email</span><input class="input" type="email" name="email" required autocomplete="email" autofocus></label>

@@ -2,7 +2,6 @@
 import { icon, art } from './icons.js';
 import { esc } from './util.js';
 import { t } from './i18n.js';
-import { tumpal } from './covers.js';
 import { mountCharts } from './charts.js';
 
 let toastWrap;
@@ -60,7 +59,7 @@ export function confirmDialog(message, { ok = t('Ya, lanjutkan'), danger = false
 }
 
 export const card = (title, sub, body, { right = '', cls = '' } = {}) => `<section class="card ${cls}">
-  <div class="card-h"><div><div class="t">${esc(title)}</div>${sub ? `<div class="s">${esc(sub)}</div>` : ''}</div><div class="r">${right}${tumpal()}</div></div>${body}</section>`;
+  <div class="card-h"><div><div class="t">${esc(title)}</div>${sub ? `<div class="s">${esc(sub)}</div>` : ''}</div><div class="r">${right}</div></div>${body}</section>`;
 
 export const empty = (artName, title, text, action = '') => `<div class="empty">${art(artName, 72)}<b>${esc(title)}</b><div>${esc(text)}</div>${action ? `<div class="mt">${action}</div>` : ''}</div>`;
 

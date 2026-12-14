@@ -61,41 +61,50 @@ const P = {
 export const icon = (name, size = 20, cls = '') =>
   `<svg class="ic ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[name] || P.info}"/></svg>`;
 
-// ---------- Ilustrasi KPI (bergaya 3D lembut, mirip ikon pada referensi) ----------
-// Setiap ilustrasi digambar di kotak 64×64 di atas lingkaran latar lembut.
-const G = (id, a, b) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+// ---------- Ikon KPI bergaya pita terlipat (senada logo Moneva) ----------
+// Ungu & kuning mengikuti logo; bagian "tinta" mengikuti tema (gelap ↔ krem).
+const PU = '#6B33A8', PU2 = '#8E5CCB', PU3 = '#4A1F7A', YE = '#F7D448', YE2 = '#E3B42A';
+const K = 'style="fill:var(--art-ink)"';
 const ART = {
-  coins: (u) => `<defs>${G(u + 'g', '#F6D77A', '#C8962E')}${G(u + 'h', '#FBE7A6', '#E0B24C')}</defs>
-    ${[0, 1, 2, 3].map(i => `<ellipse cx="30" cy="${46 - i * 7}" rx="16" ry="6" fill="url(#${u}g)"/><rect x="14" y="${40 - i * 7}" width="32" height="6" fill="url(#${u}g)"/><ellipse cx="30" cy="${40 - i * 7}" rx="16" ry="6" fill="url(#${u}h)" stroke="#B8862A" stroke-width=".6"/>`).join('')}
-    <ellipse cx="44" cy="44" rx="9" ry="3.6" fill="#C8962E"/><rect x="35" y="40" width="18" height="4" fill="#D9A73E"/><ellipse cx="44" cy="40" rx="9" ry="3.6" fill="#FBE7A6" stroke="#B8862A" stroke-width=".5"/>`,
-  people: (u) => `<defs>${G(u + 'a', '#D98FC6', '#8A3A7C')}${G(u + 'b', '#F2C9A0', '#D9A177')}</defs>
-    <path d="M10 52c0-10 7-16 14-16s14 6 14 16z" fill="url(#${u}a)"/><circle cx="24" cy="26" r="8" fill="url(#${u}b)"/>
-    <path d="M28 54c0-11 8-18 16-18s16 7 16 18z" fill="#B8933A"/><circle cx="44" cy="27" r="9" fill="url(#${u}b)"/><path d="M35 25c1-7 17-8 18 0-4-3-13-3-18 0z" fill="#5A2A4F"/>`,
-  bell: (u) => `<defs>${G(u + 'a', '#F8DD8C', '#C08A2A')}</defs>
-    <rect x="10" y="46" width="44" height="5" rx="2.5" fill="#9E6E2C"/><path d="M14 46a18 18 0 0 1 36 0z" fill="url(#${u}a)"/><circle cx="32" cy="25" r="3.5" fill="#C08A2A"/><path d="M22 36c2-5 6-8 10-8" stroke="#FFF4CF" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".8"/>`,
-  register: (u) => `<defs>${G(u + 'a', '#7FC59A', '#2F7D57')}${G(u + 'b', '#E99AD3', '#B04D97')}</defs>
-    <rect x="12" y="32" width="40" height="20" rx="4" fill="url(#${u}a)"/><rect x="18" y="14" width="22" height="18" rx="3" fill="url(#${u}b)"/><rect x="21" y="17" width="16" height="7" rx="1.5" fill="#FFE5F6"/><rect x="16" y="38" width="32" height="3" rx="1.5" fill="#BFE8CF"/><rect x="16" y="44" width="20" height="3" rx="1.5" fill="#BFE8CF"/>`,
-  plant: (u) => `<defs>${G(u + 'a', '#F3E7B0', '#D4B65E')}</defs>
-    <path d="M22 40h20l-3 14H25z" fill="url(#${u}a)"/><path d="M32 40c0-10-8-14-14-14 0 8 6 14 14 14zM32 40c0-12 9-18 16-18 0 10-8 18-16 18z" fill="#86B86A"/><path d="M32 40V22" stroke="#5E8F45" stroke-width="2"/><circle cx="32" cy="18" r="5" fill="#F4C64E"/><circle cx="24" cy="24" r="3" fill="#E89BC8"/>`,
-  wallet: (u) => `<defs>${G(u + 'a', '#B4579F', '#6E2A64')}</defs>
-    <rect x="12" y="20" width="36" height="8" rx="3" fill="#E9C46A" transform="rotate(-8 30 24)"/><rect x="10" y="24" width="44" height="28" rx="6" fill="url(#${u}a)"/><rect x="38" y="33" width="16" height="10" rx="4" fill="#F3D27A"/><circle cx="44" cy="38" r="2" fill="#8A5A1C"/>`,
-  receipt: (u) => `<defs>${G(u + 'a', '#FFFFFF', '#EADFD6')}</defs>
-    <path d="M18 10h28v44l-4-3-4 3-4-3-4 3-4-3-4 3-4-3z" fill="url(#${u}a)" stroke="#CDB8A8"/><rect x="23" y="18" width="18" height="3" rx="1.5" fill="#B8933A"/><rect x="23" y="26" width="14" height="2.5" rx="1.2" fill="#C9AFC0"/><rect x="23" y="32" width="18" height="2.5" rx="1.2" fill="#C9AFC0"/><rect x="23" y="40" width="18" height="4" rx="2" fill="#8A3A7C"/>`,
-  basket: (u) => `<defs>${G(u + 'a', '#E5A57E', '#BA603E')}</defs>
-    <path d="M14 30h36l-4 22H18z" fill="url(#${u}a)"/><path d="M22 30l6-14M42 30l-6-14" stroke="#7A3A22" stroke-width="3" stroke-linecap="round"/><circle cx="26" cy="28" r="6" fill="#9CC57E"/><circle cx="38" cy="27" r="6" fill="#F2C14E"/><rect x="12" y="28" width="40" height="5" rx="2.5" fill="#D68A62"/>`,
-  piggy: (u) => `<defs>${G(u + 'a', '#F3B5D9', '#C46FA7')}</defs>
-    <ellipse cx="32" cy="38" rx="20" ry="14" fill="url(#${u}a)"/><circle cx="48" cy="34" r="5" fill="#E08CC0"/><circle cx="24" cy="33" r="2" fill="#5A2A4F"/><rect x="20" y="48" width="6" height="8" rx="2" fill="#C46FA7"/><rect x="36" y="48" width="6" height="8" rx="2" fill="#C46FA7"/><rect x="26" y="22" width="12" height="3" rx="1.5" fill="#8A3A7C"/><circle cx="32" cy="14" r="6" fill="#F2C14E" stroke="#C08A2A"/>`,
-  target: (u) => `<circle cx="30" cy="34" r="20" fill="#F3E2EC"/><circle cx="30" cy="34" r="14" fill="#C46FA7"/><circle cx="30" cy="34" r="8" fill="#F3E2EC"/><circle cx="30" cy="34" r="3.5" fill="#8A3A7C"/><path d="M30 34 50 14" stroke="#B8933A" stroke-width="3" stroke-linecap="round"/><path d="M46 12l6-2-2 6z" fill="#B8933A"/>`,
-  trend: (u) => `<defs>${G(u + 'a', '#9DD0A7', '#3C8A5B')}</defs>
-    <rect x="12" y="38" width="8" height="14" rx="2" fill="#E9C46A"/><rect x="24" y="30" width="8" height="22" rx="2" fill="#D48FC3"/><rect x="36" y="22" width="8" height="30" rx="2" fill="url(#${u}a)"/><path d="M12 30l12-8 10 4 16-14" stroke="#8A3A7C" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
-  box: (u) => `<path d="M32 12 52 22v22L32 54 12 44V22z" fill="#D9A777"/><path d="M32 32 52 22v22L32 54z" fill="#B97E4C"/><path d="M12 22l20 10 20-10-20-10z" fill="#EBC497"/><path d="M22 17l20 10v8" stroke="#F6E7C8" stroke-width="3" fill="none"/>`,
-  calendar: (u) => `<rect x="12" y="16" width="40" height="36" rx="6" fill="#FFF7F1" stroke="#D8C3B5"/><rect x="12" y="16" width="40" height="11" rx="5" fill="#8A3A7C"/><circle cx="22" cy="14" r="2.5" fill="#B8933A"/><circle cx="42" cy="14" r="2.5" fill="#B8933A"/>${[0, 1, 2].map(r => [0, 1, 2, 3].map(c => `<rect x="${17 + c * 8.5}" y="${31 + r * 7}" width="5" height="4" rx="1" fill="${r === 1 && c === 2 ? '#BA603E' : '#D9C6D3'}"/>`).join('')).join('')}`,
-  scale: (u) => `<path d="M32 12v38M20 52h24" stroke="#8A5A1C" stroke-width="3" stroke-linecap="round"/><path d="M14 22h36" stroke="#B8933A" stroke-width="3" stroke-linecap="round"/><path d="M14 22 8 36h12zM50 22l-6 14h12z" fill="#E9C46A"/><ellipse cx="14" cy="36" rx="7" ry="2.5" fill="#C99A3A"/><ellipse cx="50" cy="36" rx="7" ry="2.5" fill="#C99A3A"/><circle cx="32" cy="12" r="3" fill="#8A3A7C"/>`,
-  heart: (u) => `<path d="M32 52S12 40 12 26a10 10 0 0 1 20-3 10 10 0 0 1 20 3c0 14-20 26-20 26z" fill="#D48FC3"/><path d="M20 24a5 5 0 0 1 6-4" stroke="#FFE5F6" stroke-width="3" stroke-linecap="round" fill="none"/>`,
+  coins: () => `<rect x="10" y="41" width="36" height="9" rx="2" fill="${YE}"/><path d="M10 41h11v9H12a2 2 0 0 1-2-2z" fill="${YE2}"/>
+    <rect x="15" y="31" width="36" height="9" rx="2" fill="${PU}"/><path d="M15 31h11v9H17a2 2 0 0 1-2-2z" fill="${PU3}"/>
+    <rect x="10" y="21" width="36" height="9" rx="2" ${K}/>
+    <circle cx="47" cy="15" r="9" fill="${YE}"/><path d="M47 6a9 9 0 0 1 0 18z" fill="${YE2}"/><path d="M44 15h6M47 11v8" stroke="${PU}" stroke-width="2.2" stroke-linecap="round"/>`,
+  people: () => `<circle cx="22" cy="20" r="7" fill="${PU}"/><path d="M9 50c0-9 6-15 13-15s13 6 13 15z" fill="${PU}"/><path d="M22 35c7 0 13 6 13 15H22z" fill="${PU3}"/>
+    <circle cx="43" cy="22" r="7" fill="${YE}"/><path d="M30 52c0-9 6-15 13-15s13 6 13 15z" fill="${YE}"/><path d="M43 37c7 0 13 6 13 15H43z" fill="${YE2}"/>`,
+  bell: () => `<rect x="8" y="44" width="48" height="6" rx="3" ${K}/><path d="M12 44a20 20 0 0 1 40 0z" fill="${YE}"/><path d="M32 24a20 20 0 0 1 20 20H32z" fill="${YE2}"/>
+    <rect x="29" y="17" width="6" height="7" rx="2" fill="${PU}"/><path d="M19 38c2-5 6-8 11-9" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/>`,
+  register: () => `<path d="M8 30 30 8h24v24L32 54z" fill="${PU}"/><path d="M30 8h24v24z" fill="${PU2}"/><path d="M8 30l24 24 9-9z" fill="${PU3}"/>
+    <circle cx="44" cy="18" r="4.5" fill="${YE}"/><path d="M20 32l10 10M25 27l10 10" stroke="${YE}" stroke-width="3" stroke-linecap="round"/>`,
+  plant: () => `<rect x="10" y="36" width="9" height="16" rx="1.5" fill="${YE}"/><rect x="23" y="28" width="9" height="24" rx="1.5" fill="${PU2}"/><rect x="36" y="20" width="9" height="32" rx="1.5" fill="${PU}"/>
+    <path d="M8 30 26 16l10 7L54 8" stroke="${YE2}" stroke-width="5" fill="none" stroke-linejoin="round" stroke-linecap="round"/><path d="M45 7h10v10z" fill="${YE2}"/>`,
+  wallet: () => `<path d="M12 18 44 10l3 10z" fill="${YE}"/><rect x="8" y="20" width="48" height="32" rx="5" fill="${PU}"/><path d="M8 20h48v9H8z" fill="${PU3}"/>
+    <rect x="38" y="32" width="18" height="11" rx="3" ${K}/><circle cx="45" cy="37.5" r="2.5" fill="${YE}"/>`,
+  receipt: () => `<path d="M16 8h32v46l-4-3-4 3-4-3-4 3-4-3-4 3-4-3-4 3z" fill="#FFFDF7" stroke="#E5D8C8"/><path d="M38 8h10v10z" fill="${YE}"/>
+    <rect x="21" y="17" width="14" height="3.5" rx="1.7" fill="${PU}"/><rect x="21" y="25" width="22" height="2.6" rx="1.3" fill="${PU2}" opacity=".6"/><rect x="21" y="31" width="18" height="2.6" rx="1.3" fill="${PU2}" opacity=".6"/>
+    <rect x="21" y="40" width="22" height="5" rx="2" ${K}/>`,
+  basket: () => `<path d="M14 24h36l-4 28H18z" fill="${PU}"/><path d="M32 24h18l-4 28H32z" fill="${PU3}"/><path d="M22 24c0-12 20-12 20 0" stroke="var(--art-ink)" stroke-width="3.5" fill="none"/>
+    <path d="M14 24h36l-2 7H16z" fill="${YE}"/>`,
+  piggy: () => `<rect x="12" y="22" width="40" height="30" rx="8" fill="${PU}"/><path d="M32 22h12a8 8 0 0 1 8 8v14a8 8 0 0 1-8 8H32z" fill="${PU3}"/>
+    <rect x="24" y="22" width="16" height="4" rx="2" ${K}/><circle cx="32" cy="12" r="7" fill="${YE}"/><path d="M32 5a7 7 0 0 1 0 14z" fill="${YE2}"/><path d="M22 38h20" stroke="${YE}" stroke-width="3" stroke-linecap="round"/>`,
+  target: () => `<circle cx="30" cy="34" r="21" fill="${PU}"/><circle cx="30" cy="34" r="14" fill="#FFFDF7"/><circle cx="30" cy="34" r="8" fill="${YE}"/><circle cx="30" cy="34" r="3" ${K}/>
+    <path d="M30 34 52 12" stroke="var(--art-ink)" stroke-width="3.2" stroke-linecap="round"/><path d="M48 8l9-1-1 9z" fill="${YE2}"/>`,
+  trend: () => `<rect x="10" y="38" width="10" height="14" rx="1.5" fill="${YE}"/><rect x="24" y="30" width="10" height="22" rx="1.5" fill="${PU2}"/><rect x="38" y="22" width="10" height="30" rx="1.5" fill="${PU}"/>
+    <path d="M8 28 22 20l10 5L52 10" stroke="var(--art-ink)" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  box: () => `<path d="M32 10 54 21v24L32 56 10 45V21z" fill="${PU}"/><path d="M32 33 54 21v24L32 56z" fill="${YE}"/><path d="M32 33 54 21l-22-11-22 11z" fill="${PU2}"/><path d="M32 33v23L10 45V21z" fill="${PU3}"/>`,
+  calendar: () => `<rect x="10" y="14" width="44" height="40" rx="6" fill="#FFFDF7" stroke="#E5D8C8"/><path d="M10 20a6 6 0 0 1 6-6h32a6 6 0 0 1 6 6v6H10z" fill="${PU}"/>
+    <rect x="18" y="9" width="5" height="10" rx="2.5" ${K}/><rect x="41" y="9" width="5" height="10" rx="2.5" ${K}/>
+    <rect x="17" y="32" width="8" height="7" rx="1.5" fill="${PU2}" opacity=".45"/><rect x="28" y="32" width="8" height="7" rx="1.5" fill="${YE}"/><rect x="39" y="32" width="8" height="7" rx="1.5" fill="${PU2}" opacity=".45"/><rect x="17" y="42" width="8" height="7" rx="1.5" fill="${PU2}" opacity=".45"/>`,
+  scale: () => `<rect x="30" y="12" width="4" height="38" ${K}/><rect x="20" y="49" width="24" height="5" rx="2.5" ${K}/><path d="M10 18h44" stroke="${YE2}" stroke-width="4" stroke-linecap="round"/>
+    <path d="M12 20 5 36h14z" fill="${PU2}"/><path d="M52 20l-7 16h14z" fill="${PU}"/><path d="M4 36h16a8 5 0 0 1-16 0zM44 36h16a8 5 0 0 1-16 0z" fill="${YE}"/>`,
+  heart: () => `<path d="M32 54 10 30a12 12 0 0 1 22-14z" fill="${PU}"/><path d="M32 54l22-24a12 12 0 0 0-22-14z" fill="${PU2}"/><path d="M16 25a6 6 0 0 1 7-5" stroke="${YE}" stroke-width="3.5" stroke-linecap="round" fill="none"/>`,
+  journal: () => `<path d="M12 12h18a4 4 0 0 1 4 4v38a4 4 0 0 0-4-4H12z" fill="${PU}"/><path d="M52 12H38a4 4 0 0 0-4 4v38a4 4 0 0 1 4-4h14z" fill="${PU2}"/>
+    <path d="M42 12h7v16l-3.5-3-3.5 3z" fill="${YE}"/><path d="M17 22h11M17 28h11M17 34h8" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>`,
+  mobi: () => '',
 };
-let artSeq = 0;
 export function art(name, size = 52, bg = 'var(--art-bg)') {
-  const u = 'a' + (++artSeq);
-  const body = (ART[name] || ART.coins)(u);
-  return `<span class="art" style="width:${size}px;height:${size}px;background:${bg}"><svg viewBox="0 0 64 64" width="${size * 0.82}" height="${size * 0.82}" aria-hidden="true">${body}</svg></span>`;
+  if (name === 'mobi') return `<span class="art art-mobi" style="width:${size}px;height:${size}px;background:${bg}"><img src="assets/brand/mobi-head.png" alt="Mobi" width="${size * 0.86}"></span>`;
+  const alias = { pocket: 'piggy' };
+  const body = (ART[alias[name] || name] || ART.coins)();
+  return `<span class="art" style="width:${size}px;height:${size}px;background:${bg}"><svg viewBox="0 0 64 64" width="${size * 0.72}" height="${size * 0.72}" aria-hidden="true">${body}</svg></span>`;
 }

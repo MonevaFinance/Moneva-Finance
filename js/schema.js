@@ -121,6 +121,25 @@ export const TABLES = {
     discount: 'num',
     result: 'json',
   },
+  accounts: {
+    // Akun buatan pengguna (akun kas & kategori dibuat otomatis oleh aplikasi)
+    book_id: 'uuid',
+    code: 'text',
+    name: 'text',
+    type: 'text',          // asset | contra | liability | equity | drawing | revenue | expense
+    restricted: 'bool',    // nirlaba: pendapatan/aset neto dengan pembatasan
+    archived: 'bool',
+  },
+  ledger: {
+    // Jurnal manual: jurnal umum non-kas & jurnal penyesuaian
+    book_id: 'uuid',
+    date: 'ts',
+    ref_no: 'text',
+    memo: 'text',
+    kind: 'text',          // umum | penyesuaian
+    template: 'text',      // jenis template penyesuaian (opsional)
+    lines: 'json',         // [{acc, debit, credit}]
+  },
   budgets: {
     // Bendahara: RAB per akun ; Personal: batas per kategori
     book_id: 'uuid',

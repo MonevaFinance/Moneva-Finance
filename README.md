@@ -26,14 +26,17 @@ Moneva adalah satu aplikasi keuangan *all-in-one* yang ringan, estetik, dan bisa
 
 **Dashboard interaktif** bergaya laporan premium: chip filter bulan/dompet/sesi/channel/bidang, kartu KPI berilustrasi, grafik garis, donat, batang, kolom; semua responsif dengan tooltip. Tema **terang/gelap** dan bahasa **Indonesia/English** bisa dipilih kapan saja.
 
-**Sampul persona**: setelah memilih mode, sampul berganti ilustrasi sesuai peran: rumah (Personal), pendopo joglo dengan umbul-umbul (Bendahara), rumah makan (F&B), toko (Retail), studio jasa (Jasa), dalam versi siang & senja.
+**Sampul persona**: setelah memilih mode, sampul berganti ilustrasi bergaya buku catatan sesuai peran: meja jurnal (Personal), gedung sekretariat dengan papan nama organisasi pengguna (Bendahara), dan satu toko sesuai bidang UMKM (F&B, Retail, Jasa) dengan papan nama usaha pengguna. Mode gelap memakai versi senja otomatis.
+
+**Akuntansi (Bendahara & UMKM)**: cukup isi jurnal umum. Transaksi kas (manual, scan, suara, kasir) otomatis menjadi jurnal, lalu Moneva menyusun buku besar, neraca saldo, jurnal penyesuaian (template + manual), neraca saldo setelah penyesuaian, neraca lajur 10 kolom, laporan keuangan, jurnal penutup, dan neraca saldo setelah penutupan. Format laporan dipilih per buku: **Umum** (laba rugi, perubahan modal, neraca, arus kas) atau **Nirlaba ISAK 35** (penghasilan komprehensif, perubahan aset neto, posisi keuangan, arus kas).
 
 **Aesthetic Auto-Spreadsheet**: satu klik menghasilkan file **Excel (.xlsx)** berwarna senada, **berumus dinamis** (SUMIFS, saldo berjalan, persentase) dan **grafik asli Excel**:
 - Personal: Ringkasan, Transaksi, Per Kategori, Pos Alokasi, Target Tabungan
-- Bendahara: Ringkasan, Buku Kas Umum, Per Kategori, Realisasi Anggaran, Buku Besar, Draf LPJ (dengan lembar tanda tangan)
+- Bendahara: Ringkasan, Buku Kas Umum, Per Kategori, Realisasi Anggaran, Draf LPJ (dengan lembar tanda tangan)
 - UMKM: Ringkasan, Transaksi, Per Kategori, Penjualan per item (HPP & laba), Analisis Produk, Laba Rugi
+- Bendahara & UMKM juga mendapat siklus akuntansi berumus: Jurnal Umum, Buku Besar, Neraca Saldo, Jurnal Penyesuaian, Neraca Lajur, Laporan Keuangan, Jurnal Penutup, NS Setelah Penutupan. Ubah angka di jurnal, neraca saldo sampai laporan keuangan ikut berubah.
 
-**Asisten AI**: tanya jawab berdasarkan ringkasan data (bukan data mentah), evaluasi bulanan, narasi LPJ, dan *next move* bisnis.
+**Mobi (asisten AI)**: maskot meerkat Moneva. Tanya jawab berdasarkan ringkasan data (bukan data mentah), evaluasi bulanan, narasi LPJ, dan *next move* bisnis.
 
 ## Arsitektur
 
@@ -59,7 +62,9 @@ js/app.js                                  router, kerangka, notifikasi
 js/db.js, js/schema.js                     lapisan data lokal + Supabase
 js/analytics.js                            agregat, deteksi impulsif, next move
 js/charts.js, js/covers.js, js/icons.js    grafik SVG, ilustrasi sampul, ikon
-js/xlsx.js, js/export.js                   penulis Excel + isi laporan per mode
+js/xlsx.js, js/export.js, js/export-acc.js penulis Excel + isi laporan per mode + lembar akuntansi
+js/accounting.js                           mesin siklus akuntansi (jurnal → laporan → penutupan)
+assets/brand, assets/covers                logo, maskot Mobi, sampul persona
 js/ai.js, js/ai-prompts.js                 klien AI & prompt Gemini
 js/i18n.js, js/lang-en.js                  bahasa Indonesia / Inggris
 js/views/*                                 halaman
@@ -80,7 +85,7 @@ Tidak ada `npm install` dan tidak ada proses build. Pilih **Isi dengan data cont
 ## Menyiapkan Supabase
 
 1. Buat proyek di [supabase.com](https://supabase.com) (paket gratis cukup).
-2. Jalankan isi `supabase/migrations/20261214000000_moneva_init.sql` di **SQL Editor** (atau `supabase db push`).
+2. Jalankan isi `supabase/migrations/20261214000000_moneva_init.sql` lalu `20261214120000_moneva_accounting.sql` di **SQL Editor** (atau `supabase db push`).
 3. Deploy Edge Function: `supabase functions deploy moneva-ai` (atau buat fungsi bernama `moneva-ai` di dashboard dengan isi folder `supabase/functions/moneva-ai`).
 4. Buat API key Gemini di [Google AI Studio](https://aistudio.google.com/apikey), lalu simpan sebagai secret: **Edge Functions → Secrets → `GEMINI_API_KEY`**. Opsional: `GEMINI_MODEL` (default `gemini-3.6-flash,gemini-3.5-flash-lite`).
 5. **Authentication → URL Configuration**: isi *Site URL* dengan alamat GitHub Pages aplikasi (mis. `https://monevafinance.github.io/Moneva-Finance/`).

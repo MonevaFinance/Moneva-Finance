@@ -34,7 +34,7 @@ function draw(el) {
   const s = specs.get(el.dataset.cid); if (!s) return;
   const w = el.clientWidth || 320, h = el.clientHeight || 220;
   el.dataset.w = w;
-  const fn = { line: line, donut: donut, hbar: hbar, columns: columns }[s.type];
+  const fn = { line: line, donut: donut, hbar: hbar, columns: columns, heatmap: heatmap, gauge: gauge, stack: stack }[s.type];
   el.innerHTML = fn ? fn(s.spec, w, h) : '';
 }
 
@@ -193,6 +193,55 @@ function columns(sp, W, H) {
     if (i % step === 0) body += `<text x="${padL + i * slot + slot / 2}" y="${H - 7}" class="axis" text-anchor="middle">${esc(l)}</text>`;
   });
   return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g}${body}</svg>`;
+}
+
+// ---------- HEATMAP (mis. hari × jam, atau kalender harian) ----------
+function heatmap(sp, W, H) {
+  const { rows = [], cols = [], values = [], fmt = fmtDefault, color = 'var(--c1)', colStep = 1 } = sp;
+  const padL = sp.padL ?? 44, padT = 20, gap = 3;
+  const cw = (W - padL) / Math.max(1, cols.length), ch = Math.min(30, (H - padT) / Math.max(1, rows.length));
+  const mx = Math.max(1, ...values.flat().map(v => v || 0));
+  let out = '';
+  cols.forEach((c, j) => { if (j % colStep === 0) out += `<text x="${padL + j * cw + cw / 2}" y="12" class="axis" text-anchor="middle">${esc(c)}</text>`; });
+  rows.forEach((r, i) => {
+    out += `<text x="${padL - 8}" y="${padT + i * ch + ch / 2 + 4}" class="axis" text-anchor="end">${esc(r)}</text>`;
+    cols.forEach((c, j) => {
+      const v = values[i]?.[j];
+      if (v == null) return;
+      const k = v > 0 ? 0.14 + 0.86 * (v / mx) : 0;
+      out += `<rect x="${padL + j * cw + gap / 2}" y="${padT + i * ch + gap / 2}" width="${Math.max(1, cw - gap)}" height="${Math.max(1, ch - gap)}" rx="${Math.min(6, ch / 4)}" style="fill:${v > 0 ? color : 'var(--bar-muted)'};fill-opacity:${v > 0 ? k.toFixed(3) : 0.35};--d:${(i * cols.length + j) * 4}ms" class="cell" ${tip(`<b>${r} · ${c}</b><br>${fmt(v)}`)}/>`;
+    });
+  });
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${out}</svg>`;
+}
+
+// ---------- GAUGE (setengah lingkaran) ----------
+function gauge(sp, W, H) {
+  const { value = 0, target, label = '', sub = '', color = 'var(--c1)', max = 1 } = sp;
+  const r = Math.min(W / 2 - 12, H - 40), cx = W / 2, cy = r + 14, th = Math.max(14, r * 0.2);
+  const p = (f) => { const a = Math.PI * (1 - Math.max(0, Math.min(1, f))); return [cx + r * Math.cos(a), cy - r * Math.sin(a)]; };
+  const arc = (f0, f1) => { const [x0, y0] = p(f0), [x1, y1] = p(f1); return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
+  const f = Math.min(1, value / max);
+  let out = `<path d="${arc(0, 1)}" fill="none" class="arc-empty" stroke-width="${th}" stroke-linecap="round"/>`;
+  if (f > 0) out += `<path d="${arc(0, Math.max(0.005, f))}" fill="none" style="stroke:${color}" stroke-width="${th}" stroke-linecap="round" class="gauge-fg" pathLength="1"/>`;
+  if (target != null) { const [tx, ty] = p(Math.min(1, target / max)); const [ix, iy] = [cx + (tx - cx) * 0.72, cy + (ty - cy) * 0.72]; out += `<line x1="${ix}" y1="${iy}" x2="${cx + (tx - cx) * 1.13}" y2="${cy + (ty - cy) * 1.13}" style="stroke:var(--star)" stroke-width="3.5" stroke-linecap="round"/>`; }
+  out += `<text x="${cx}" y="${cy - 6}" text-anchor="middle" class="donut-val" style="font-size:${Math.max(18, r * 0.36)}px">${esc(label)}</text>`;
+  if (sub) out += `<text x="${cx}" y="${cy + 16}" text-anchor="middle" class="donut-lbl">${esc(sub)}</text>`;
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${out}</svg>`;
+}
+
+// ---------- BAR PROGRES BERTUMPUK (komposisi 100%) ----------
+function stack(sp, W) {
+  const { items = [], fmt = fmtDefault } = sp;
+  const tot = items.reduce((a, b) => a + Math.max(0, b.value || 0), 0) || 1;
+  let x = 0;
+  const bars = items.map((it, i) => {
+    const w = (Math.max(0, it.value || 0) / tot) * 100;
+    const seg = `<span class="seg" style="left:${x}%;width:${w}%;background:${it.color};--d:${i * 80}ms" ${tip(`<b>${it.label}</b><br>${fmt(it.value)} · ${(w).toFixed(1)}%`)}></span>`;
+    x += w; return seg;
+  }).join('');
+  const leg = items.map(it => `<li ${tip(`<b>${it.label}</b><br>${fmt(it.value)}`)}><i style="background:${it.color}"></i><span>${esc(it.label)}</span><em>${((Math.max(0, it.value || 0) / tot) * 100).toFixed(0)}% · ${esc(fmt(it.value))}</em></li>`).join('');
+  return `<div class="stackbar">${bars}</div><ul class="legend stack-legend">${leg}</ul>`;
 }
 
 // ---------- kecil: cincin progres & sparkline (langsung jadi string) ----------

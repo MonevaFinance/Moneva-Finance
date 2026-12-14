@@ -14,7 +14,7 @@ export function getTheme() { return document.documentElement.dataset.theme || 'l
 export function setTheme(th) {
   document.documentElement.dataset.theme = th;
   try { localStorage.setItem('moneva.theme', th); } catch { /* */ }
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', th === 'dark' ? '#140811' : '#F3E8E0');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', th === 'dark' ? '#140811' : '#F7F0EB');
 }
 setTheme(localStorage.getItem('moneva.theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
 setLang(getLang());
@@ -30,6 +30,7 @@ const ROUTES = {
   reports: () => import('./views/reports.js'),
   products: () => import('./views/products.js'),
   budget: () => import('./views/budget.js'),
+  accounting: () => import('./views/accounting.js'),
   assistant: () => import('./views/assistant.js'),
   settings: () => import('./views/settings.js'),
 };
@@ -44,7 +45,8 @@ export function navItems(book) {
   if (m === 'personal') items.push(['journal', 'journal', t('Jurnal Mindful')], ['goals', 'target', t('Target Tabungan')]);
   if (m === 'umkm') items.push(['products', 'box', t((UMKM[book.sector] || UMKM.fnb).productLabel)]);
   if (m === 'bendahara') items.push(['budget', 'scale', t('Anggaran (RAB)')]);
-  items.push(['calendar', 'calendar', t('Kalender')], ['reports', 'file', t('Laporan & Excel')], ['assistant', 'spark', t('Asisten AI')], ['settings', 'settings', t('Pengaturan')]);
+  if (m === 'bendahara' || m === 'umkm') items.push(['accounting', 'book', t('Akuntansi')]);
+  items.push(['calendar', 'calendar', t('Kalender')], ['reports', 'file', t('Laporan & Excel')], ['assistant', 'spark', t('Mobi · Asisten AI')], ['settings', 'settings', t('Pengaturan')]);
   return items;
 }
 

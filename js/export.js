@@ -1,10 +1,11 @@
 // "Aesthetic Auto-Spreadsheet": membangun file Excel bergaya (palet Moneva), berumus dinamis,
-// dengan grafik asli Excel — berbeda per mode: Personal, Bendahara (BKU, Buku Besar, LPJ), UMKM.
+// dengan grafik asli Excel — berbeda per mode: Personal, Bendahara (BKU, LPJ), UMKM + siklus akuntansi lengkap (export-acc.js).
 import * as db from './db.js';
 import { t } from './i18n.js';
 import { Workbook, absRange, ref, col } from './xlsx.js';
 import { txs, isSale, cogsOf, walletBalance, goalSaved, pocketSpent, rank } from './analytics.js';
 import { kindOf, UMKM } from './personas.js';
+import { accountingSheets } from './export-acc.js';
 import { mLong, mName, sum, toDate, ym, fmtDate } from './util.js';
 
 const P = { plum: '6E2A64', plum2: '8A3A7C', gold: 'B8933A', goldSoft: 'F3E6C6', terra: 'BA603E', sage: '7FA35B', cream: 'FBF5F0', paper: 'FFFCF8', line: 'EADBCF', ink: '2A1824', muted: '8C7884', lav: '8C8FD0', pink: 'D48FC3' };
@@ -175,24 +176,6 @@ export async function buildWorkbook(year) {
     ra.set(rr, 0, t('Total'), S.tot).set(rr, 1, null, S.totMoney, `SUM(B5:B${Math.max(5, rr)})`).set(rr, 2, null, S.totMoney, `SUM(C5:C${Math.max(5, rr)})`).set(rr, 3, null, S.totMoney, `B${rr + 1}-C${rr + 1}`).set(rr, 4, null, S.totPct, `IFERROR(C${rr + 1}/B${rr + 1},0)`).set(rr, 5, null, S.tot);
     ra.cols([28, 18, 18, 18, 12, 22]).freeze(4, 0);
     if (budgets.length) ra.chart({ type: 'bar', title: t('RAB vs Realisasi'), cats: absRange(ra.name, 4, 0, rr - 1, 0), series: [{ name: t('Anggaran'), ref: absRange(ra.name, 4, 1, rr - 1, 1), color: P.gold }, { name: t('Realisasi'), ref: absRange(ra.name, 4, 2, rr - 1, 2), color: P.plum }], from: [0, rr + 2], to: [6, rr + 20] });
-    // Buku besar per akun
-    const bb = wb.sheet(t('Buku Besar'), { tab: P.lav });
-    band(bb, t('Buku Besar'), t('Rincian mutasi per akun · {y}', { y: year }), 6);
-    let br = 4;
-    const accounts = [...new Set(all.filter(x => x.type !== 'transfer').map(x => t(x.category || '')))];
-    for (const a of accounts) {
-      bb.set(br, 0, a, S.section).fill(br, 1, br, 5, S.section); br++;
-      header(bb, br, [t('Tanggal'), t('No. Bukti'), t('Uraian'), t('Debit'), t('Kredit'), t('Saldo')]); br++;
-      const start = br;
-      all.filter(x => t(x.category || '') === a && x.type !== 'transfer').forEach((x, i) => {
-        const R = br + 1;
-        bb.set(br, 0, toDate(x.date), z('date', i)).set(br, 1, x.ref_no || '', z('cell', i)).set(br, 2, x.note || '', z('cell', i)).set(br, 3, x.type === 'income' ? x.amount : 0, z('money', i)).set(br, 4, x.type === 'expense' ? x.amount : 0, z('money', i)).set(br, 5, null, z('money', i), br === start ? `D${R}-E${R}` : `F${R - 1}+D${R}-E${R}`);
-        br++;
-      });
-      bb.set(br, 0, t('Jumlah {a}', { a }), S.tot).fill(br, 1, br, 2, S.tot).set(br, 3, null, S.totMoney, `SUM(D${start + 1}:D${br})`).set(br, 4, null, S.totMoney, `SUM(E${start + 1}:E${br})`).set(br, 5, null, S.totMoney, `D${br + 1}-E${br + 1}`);
-      br += 3;
-    }
-    bb.cols([14, 12, 40, 16, 16, 16]);
     // Draf LPJ
     const lp = wb.sheet(t('Draf LPJ'), { tab: P.terra });
     band(lp, t('Laporan Pertanggungjawaban Keuangan'), `${s.event || b.name}${s.org_name ? ' · ' + s.org_name : ''}`, 6);
@@ -289,6 +272,7 @@ export async function buildWorkbook(year) {
     chans.forEach((c, i) => { const R = chRow + 2 + i; summary.set(chRow + 1 + i, 0, c.label, z('cell', i)).set(chRow + 1 + i, 1, c.value, z('money', i), `SUMIFS(${rng('G')},${T}!$J$${R0 + 1}:$J$${last},A${R})`).set(chRow + 1 + i, 2, null, z('pct', i), `IFERROR(B${R}/SUM($B$${chRow + 2}:$B$${chRow + 1 + chans.length}),0)`); });
     if (chans.length) summary.chart({ type: 'doughnut', title: t('Cara Pelanggan Membeli'), cats: absRange(N.sum, chRow + 1, 0, chRow + chans.length, 0), series: [{ name: t('Penjualan'), ref: absRange(N.sum, chRow + 1, 1, chRow + chans.length, 1), color: P.plum }], colors: [P.plum, P.gold, P.terra, P.sage, P.lav, P.pink], from: [4, chRow - 1], to: [10, chRow + 14] });
   }
+  if (b.mode === 'bendahara' || b.mode === 'umkm') accountingSheets(wb, year, b, { S, P, band, header, z });
   // pindahkan Ringkasan ke depan (sudah pertama)
   return { wb, filename: `Moneva_${b.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '_')}_${year}.xlsx` };
 }

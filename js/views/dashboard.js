@@ -27,7 +27,7 @@ export function render() {
   const all = txs();
   if (!all.length) return head + `<div class="card">${empty('receipt', t('Belum ada transaksi'), t('Mulai catat lewat tombol + : ketik manual, foto struk, atau rekam suara.'), `<button class="btn primary" data-act="add">${icon('plus', 18)} ${t('Catat transaksi pertama')}</button>`)}</div>`;
   const body = b.mode === 'personal' ? personal(b, tab, all) : b.mode === 'bendahara' ? bendahara(b, tab, all) : umkm(b, tab, all);
-  return head + filterBar(b) + body;
+  return mobiCard(b) + head + filterBar(b) + body;
 }
 
 export function mount(el) {
@@ -112,6 +112,8 @@ function personal(b, tab, all) {
   </div>
   ${g('g-wide', card(t('Arus Kas Bulanan'), peakText(mExp, monthLabels()) ? t('Pengeluaran: ') + peakText(mExp, monthLabels()) : '', chart('line', { labels: monthLabels(), series: [{ name: t('Pemasukan'), values: mi.inc, color: 'var(--c2)', dash: true }, { name: t('Pengeluaran'), values: mExp, color: 'var(--c1)' }], height: 250 }) + legendRow([[t('Pengeluaran'), 'var(--c1)'], [t('Pemasukan'), 'var(--c2)']])),
     card(t('Kebutuhan vs Keinginan'), t('{x} pengeluaran untuk kebutuhan · batas keinginan {l}', { x: pct(needShare), l: pct(b.settings?.wants_limit || 0.3) }), chart('donut', { items: nw.map((r, i) => ({ ...r, color: r.label === t('Kebutuhan') ? 'var(--c1)' : 'var(--c3)' })), center: { value: pct(needShare), label: t('kebutuhan') }, height: 250 })))}
+  ${g('g-wide-r', card(t('Rasio Menabung'), t('Target sehat minimal 20% dari pemasukan'), chart('gauge', { value: I ? saved / I : 0, target: 0.2, label: pct(I ? saved / I : 0, 1), sub: t('dari pemasukan'), color: 'var(--c1)', height: 190 })),
+    card(t('Ke Mana Pemasukanmu Pergi'), t('Pembagian pemasukan pada periode ini'), chart('stack', { items: [[t('Kebutuhan'), sum(exp.filter(x => kind(x) === 'need'), x => x.amount), 'var(--c1)'], [t('Keinginan'), sum(exp.filter(x => kind(x) === 'want'), x => x.amount), 'var(--c3)'], [t('Ditabung'), Math.max(0, saved), 'var(--c2)'], [t('Sisa'), Math.max(0, I - E - saved), 'var(--c4)']].map(([label, value, color]) => ({ label, value, color })), height: 120 })))}
   ${g('g-wide-r', card(t('Target Tabungan'), goals.length ? t('Terkumpul {a} dari {b}', { a: rpShort(sum(goals, goalSaved)), b: rpShort(sum(goals, x => x.target)) }) : '', goals.length ? `<div class="list">${goals.slice(0, 4).map(gl => { const s = goalSaved(gl); return `<a class="li click" href="#/goals" style="text-decoration:none;color:inherit">${ring(s / gl.target, { size: 54, stroke: 6, color: gl.color || 'var(--c1)' })}<span class="mid"><b>${esc(gl.name)}</b><small>${rpShort(s)} / ${rpShort(gl.target)}${gl.deadline ? ' · ' + fmtDate(gl.deadline) : ''}</small></span></a>`; }).join('')}</div>` : empty('target', t('Belum ada target'), t('Buat target seperti dana darurat atau barang impian.'), `<a class="btn sm" href="#/goals">${t('Buat target')}</a>`)),
     card(t('Pengeluaran per Kategori'), cats[0] ? t('{c} paling besar: {v} ({p})', { c: cats[0].label, v: rpShort(cats[0].value), p: pct(cats[0].value / (E || 1)) }) : '', chart('hbar', { items: cats.map((c, i) => ({ ...c, highlight: i === 0 })), mutedOthers: false, color: 'var(--c1)' })))}`;
 }
@@ -126,7 +128,9 @@ function personalSpend(b, exp, kind) {
   const byWallet = rank(exp, x => db.byId('wallets', x.wallet_id)?.name || t('Lainnya'));
   const merch = rank(exp.filter(x => x.merchant), x => x.merchant, x => x.amount, 7);
   const E = sum(exp, x => x.amount);
-  return `${g('g2',
+  const hm = spendCalendar(exp);
+  return `<section class="card mt"><div class="card-h"><div><div class="t">${t('Kalender Pengeluaran')}</div><div class="s">${t('12 minggu terakhir · makin gelap makin boros')}</div></div></div>${chart('heatmap', { rows: hm.rows, cols: hm.cols, values: hm.values, colStep: 2, height: 230 })}</section>
+  ${g('g2',
     card(t('Pengeluaran per Hari'), t('{d} hari paling boros · kebutuhan vs keinginan', { d: dName(busiest) }), chart('columns', { labels: wd.map(dName), series: [{ name: t('Kebutuhan'), values: need, color: 'var(--c1)' }, { name: t('Keinginan'), values: want, color: 'var(--c3)' }], stacked: true, height: 270 }) + legendRow([[t('Kebutuhan'), 'var(--c1)'], [t('Keinginan'), 'var(--c3)']])),
     card(t('Pos Alokasi Bulan Ini'), t('Garis putus-putus = alokasi; merah = terlampaui'), pockets.length ? chart('hbar', { items: pockets, height: Math.max(160, pockets.length * 40) }) : empty('pocket', t('Belum ada pos'), t('Buat pos seperti uang jajan, tabungan, beli buku.'), `<a class="btn sm" href="#/wallets">${t('Atur pos')}</a>`)))}
   ${g('g2',
@@ -150,7 +154,11 @@ function personalBehavior(b, all, exp, kind) {
   const wishes = db.rows('wishes');
   const held = sum(wishes.filter(w => w.status === 'skipped'), w => w.price);
   const moodLbl = ['😣', '😟', '😐', '🙂', '😄'];
-  return `${g('g2',
+  const wantShare = sum(exp.filter(x => kind(x) === 'want'), x => x.amount) / (sum(exp, x => x.amount) || 1);
+  const lim = b.settings?.wants_limit || 0.3;
+  return `${g('g2', card(t('Porsi Belanja Keinginan'), t('Garis kuning = batas yang kamu tetapkan ({l})', { l: pct(lim) }), chart('gauge', { value: wantShare, target: lim, label: pct(wantShare), sub: wantShare > lim ? t('melewati batas') : t('masih aman'), color: wantShare > lim ? 'var(--c3)' : 'var(--c4)', height: 190 })),
+    card(t('Kalender Belanja Keinginan'), t('Hari dan jam saat kamu paling sering jajan/belanja online'), (() => { const hh = [6, 9, 12, 15, 18, 21, 24]; const days = [1, 2, 3, 4, 5, 6, 0]; const wants = exp.filter(x => kind(x) === 'want'); return chart('heatmap', { rows: days.map(dName), cols: [t('Pagi'), t('Siang'), t('Sore'), t('Malam'), t('Larut')], values: days.map(d => [[5, 11], [11, 15], [15, 18], [18, 22], [22, 29]].map(([a, c]) => sum(wants.filter(x => { const dt = toDate(x.date); const h = dt.getHours() < 5 ? dt.getHours() + 24 : dt.getHours(); return dt.getDay() === d && h >= a && h < c; }), x => x.amount))), color: 'var(--c3)', padL: 40, height: 230 }); })()))}
+  ${g('g2',
     card(t('Jam Belanja'), t('{v} dibelanjakan pukul 22.00–04.00 (jam rawan impulsif)', { v: rpShort(late) }), chart('columns', { labels: hours.map(h => String(h).padStart(2, '0')), series: [{ name: t('Kebutuhan'), values: need, color: 'var(--c2)' }, { name: t('Keinginan'), values: want, color: 'var(--c1)', hcolor: 'var(--c3)' }], stacked: true, highlight: [22, 23, 0, 1, 2, 3], values: false, height: 260 }) + legendRow([[t('Kebutuhan'), 'var(--c2)'], [t('Keinginan'), 'var(--c1)'], [t('Keinginan di jam rawan'), 'var(--c3)']])),
     card(t('Mood vs Belanja Keinginan'), t('Rata-rata belanja keinginan 48 jam setelah menulis jurnal'), journals.length ? chart('columns', { labels: moodLbl, series: [{ name: t('Belanja keinginan'), values: moodSpend, color: 'var(--c1)', hcolor: 'var(--c3)' }], highlight: [0, 1], height: 260 }) : empty('heart', t('Belum ada jurnal'), t('Tulis jurnal mindful untuk melihat kaitan emosi dan belanja.'), `<a class="btn sm" href="#/journal">${t('Tulis jurnal')}</a>`)))}
   ${g('g-wide',
@@ -168,7 +176,10 @@ function bendahara(b, tab, all) {
   if (tab === 'anggaran') {
     const rows = budgets.map(bg => ({ cat: bg.category, budget: bg.amount, actual: sum(allExp.filter(x => x.category === bg.category), x => x.amount) }));
     const extra = rank(allExp.filter(x => !budgets.find(bg => bg.category === x.category)), x => x.category);
-    return `${g('g-wide',
+    const divs = rank(allExp, x => x.division || t('Tanpa bidang'));
+    return `${g('g-wide-r', card(t('Realisasi Anggaran'), t('Garis kuning = 100% RAB'), chart('gauge', { value: sum(rows, r => r.actual), max: Math.max(B, sum(rows, r => r.actual)) || 1, target: B, label: pct(sum(rows, r => r.actual) / (B || 1)), sub: t('{a} dari {b}', { a: rpShort(sum(rows, r => r.actual)), b: rpShort(B) }), color: sum(rows, r => r.actual) > B ? 'var(--c3)' : 'var(--c1)', height: 200 })),
+      card(t('Pemakaian Dana per Bidang'), t('Komposisi seluruh pengeluaran'), chart('stack', { items: divs.map((r, i) => ({ ...r, color: C[i % 8] })), height: 120 })))}
+    ${g('g-wide',
       card(t('RAB vs Realisasi'), t('Realisasi {a} dari anggaran {b} ({p})', { a: rpShort(sum(rows, r => r.actual)), b: rpShort(B), p: pct(sum(rows, r => r.actual) / (B || 1)) }),
         rows.length ? chart('columns', { labels: rows.map(r => r.cat.length > 10 ? r.cat.slice(0, 9) + '…' : r.cat), series: [{ name: t('Anggaran'), values: rows.map(r => r.budget), color: 'var(--c2)' }, { name: t('Realisasi'), values: rows.map(r => r.actual), color: 'var(--c1)' }], height: 280 }) + legendRow([[t('Anggaran'), 'var(--c2)'], [t('Realisasi'), 'var(--c1)']]) : empty('scale', t('Belum ada RAB'), t('Susun anggaran per akun untuk memantau realisasi.'), `<a class="btn sm" href="#/budget">${t('Susun RAB')}</a>`)),
       card(t('Sisa Anggaran'), t('Akun di luar RAB: {v}', { v: rpShort(sum(extra, r => r.value)) }), chart('donut', { items: [{ label: t('Terpakai'), value: Math.min(B, sum(rows, r => r.actual)), color: 'var(--c1)' }, { label: t('Sisa'), value: Math.max(0, B - sum(rows, r => r.actual)), color: 'var(--c2)' }], center: { value: pct(sum(rows, r => r.actual) / (B || 1)), label: t('terealisasi') }, height: 280 })))}
@@ -233,7 +244,7 @@ function umkm(b, tab, all) {
   </div>
   ${g('g-wide', card(t('Penjualan Bersih Bulanan'), peakText(mSales, monthLabels()), chart('line', { labels: monthLabels(), series: [{ name: t('Penjualan'), values: mSales, color: 'var(--c1)' }], height: 250 })),
     card(t('Cara Pelanggan Membeli'), ch[0] ? t('{p} lewat {c}', { p: pct(ch[0].value / (rev || 1)), c: ch[0].label }) : '', chart('donut', { items: ch.map((r, i) => ({ ...r, color: C[i % 8] })), center: { value: pct((ch[0]?.value || 0) / (rev || 1)), label: ch[0]?.label || '' }, height: 250 })))}
-  ${g('g2', card(t('Cara Pelanggan Membayar'), t('{p} transaksi non-tunai', { p: pct(cashless) }), chart('hbar', { items: pay.slice(0, 6), color: 'var(--c1)', fmt: (v) => num(v) + ' ' + t('trx') })),
+  ${g('g2', card(t('Cara Pelanggan Membayar'), t('{p} transaksi non-tunai', { p: pct(cashless) }), chart('stack', { items: pay.map((r, i) => ({ ...r, color: C[i % 8] })), fmt: (v) => num(v) + ' ' + t('trx'), height: 140 })),
     b.sector === 'jasa'
       ? card(t('Siapa Pelanggan Kita'), t('{n} pelanggan bernama · {p} transaksi dari pelanggan berulang', { n: Object.keys(counts).length, p: pct(loyal[0][1] / (sales.length || 1)) }), chart('donut', { items: loyal.map(([l, v, c]) => ({ label: l, value: v, color: c })), center: { value: num(Object.keys(counts).length), label: t('pelanggan') }, fmt: (v) => num(v) + ' ' + t('trx'), height: 250 }))
       : card(t('Laba Kotor vs Biaya Operasional'), t('Laba bersih tahun ini {v}', { v: rpShort(sum(mGross) - sum(mOpex)) }), chart('columns', { labels: monthLabels(), series: [{ name: t('Laba kotor'), values: mGross, color: 'var(--c4)' }, { name: t('Biaya operasional'), values: mOpex, color: 'var(--c3)' }], height: 250 }) + legendRow([[t('Laba kotor'), 'var(--c4)'], [t('Biaya operasional'), 'var(--c3)']])))}`;
@@ -275,7 +286,7 @@ function umkmOps(b, S, list, sales) {
   const off = S.sessions[0];
   return `${g('g2',
     card(t('Penjualan per Hari & {s}', { s: t(S.sessionLabel) }), t('{d} paling ramai', { d: dName(best) }), chart('columns', { labels: wd.map(dName), series: sess.map((s, i) => ({ name: t(s), values: bySess[i], color: sc[i] })), height: 260 }) + legendRow(sess.map((s, i) => [t(s), sc[i]]))),
-    card(t('Transaksi per Jam'), peakH != null ? t('Jam tersibuk {h}.00 · {n} transaksi', { h: peakH, n: num(Math.max(...hCount)) }) : '', chart('columns', { labels: hrs.map(h => h + '.00'), series: [{ name: t('Transaksi'), values: hCount, color: 'var(--c2)', hcolor: 'var(--c1)' }], highlight: hrs.map((h, i) => (h >= 16 ? i : -1)).filter(i => i >= 0), fmt: (v) => num(v) + ' ' + t('trx'), yfmt: (v) => num(v), vfmt: (v) => num(v), height: 260 })))}
+    card(t('Jam Ramai per Hari'), peakH != null ? t('Jam tersibuk {h}.00 · {n} transaksi', { h: peakH, n: num(Math.max(...hCount)) }) : '', chart('heatmap', { rows: wd.map(dName), cols: hrs.map(h => String(h).padStart(2, '0')), values: wd.map(d => hrs.map(h => sales.filter(x => { const dt = toDate(x.date); return dt.getDay() === d && dt.getHours() === h; }).length)), fmt: (v) => num(v) + ' ' + t('trx'), colStep: hrs.length > 12 ? 2 : 1, padL: 40, height: 260 })))}
   ${g('g2',
     card(t('Ukuran Keranjang'), t('Rata-rata {n} item per transaksi', { n: num(sum(sales, x => sum(x.items || [], i => i.qty)) / (sales.length || 1), 1) }), chart('columns', { labels: ['1', '2', '3', '4', '5+'], series: [{ name: t('Transaksi'), values: basket, color: 'var(--c1)' }], fmt: (v) => num(v) + ' ' + t('trx'), yfmt: (v) => num(v), vfmt: (v) => num(v), height: 240 })),
     card(t('Biaya Operasional'), opex[0] ? t('{c} terbesar · total {v}', { c: opex[0].label, v: rpShort(sum(opex, r => r.value)) }) : '', opex.length ? chart('hbar', { items: opex, color: 'var(--c3)' }) : empty('receipt', t('Belum ada biaya tercatat'), '')))}
@@ -283,6 +294,48 @@ function umkmOps(b, S, list, sales) {
     ${moves.length ? `<div class="grid g2">${moves.map(m => `<div class="row" style="align-items:flex-start;gap:12px">${art(m.icon === 'alert' ? 'bell' : m.icon, 44)}<div><b>${esc(m.title)}</b><div class="note" style="font-size:12.5px;color:var(--text-2)">${esc(m.text)}</div></div></div>`).join('')}</div>` : `<p class="muted">${t('Butuh minimal 10 transaksi penjualan untuk membuat rekomendasi.')}</p>`}
   </section>`;
 }
+
+// ---------- Mobi: sapaan & insight singkat ----------
+function mobiCard(b) {
+  const now = new Date(), h = now.getHours();
+  const hi = h < 11 ? t('Selamat pagi') : h < 15 ? t('Selamat siang') : h < 18 ? t('Selamat sore') : t('Selamat malam');
+  const all = txs(), d = now.getDate();
+  const mtd = (list, back) => { const ref = new Date(now.getFullYear(), now.getMonth() - back, 1); return list.filter(x => { const dt = toDate(x.date); return dt.getFullYear() === ref.getFullYear() && dt.getMonth() === ref.getMonth() && dt.getDate() <= d; }); };
+  let msg = '';
+  if (b.mode === 'personal') {
+    const cur = sum(mtd(all, 0).filter(x => x.type === 'expense' && !x.goal_id), x => x.amount), prev = sum(mtd(all, 1).filter(x => x.type === 'expense' && !x.goal_id), x => x.amount);
+    const diff = prev ? (cur - prev) / prev : 0, w = impulseWarnings().length;
+    msg = prev ? (diff <= 0 ? t('Pengeluaranmu bulan ini {p} lebih hemat dibanding periode yang sama bulan lalu. Pertahankan!', { p: pct(-diff) }) : t('Pengeluaranmu bulan ini {p} lebih besar dibanding periode yang sama bulan lalu.', { p: pct(diff) })) : t('Yuk mulai catat pengeluaran hari ini, aku bantu pantau polanya.');
+    if (w) msg += ' ' + t('Ada {n} sinyal belanja impulsif yang perlu kamu lihat.', { n: w });
+  } else if (b.mode === 'bendahara') {
+    const B = sum(db.rows('budgets'), x => x.amount), R = sum(all.filter(x => x.type === 'expense' && db.rows('budgets').some(bg => bg.category === x.category)), x => x.amount);
+    const due = upcomingBills(7).length;
+    msg = t('Realisasi anggaran sudah {p} dengan saldo kas {v}.', { p: pct(R / (B || 1)), v: rpShort(totalBalance()) }) + (due ? ' ' + t('{n} tagihan/piutang jatuh tempo minggu ini.', { n: due }) : '');
+  } else {
+    const cur = sum(mtd(all, 0).filter(isSale), x => x.amount), prev = sum(mtd(all, 1).filter(isSale), x => x.amount);
+    const diff = prev ? (cur - prev) / prev : 0;
+    const top = rank(mtd(all, 0).filter(isSale).flatMap(x => x.items || []), i => i.name, i => i.qty * i.price, 1)[0];
+    msg = prev ? (diff >= 0 ? t('Penjualan bulan ini naik {p} dibanding periode yang sama bulan lalu.', { p: pct(diff) }) : t('Penjualan bulan ini turun {p} dibanding periode yang sama bulan lalu.', { p: pct(-diff) })) : t('Catat penjualan pertamamu lewat Kasir Cepat.');
+    if (top) msg += ' ' + t('{p} paling laris sejauh ini.', { p: top.label });
+  }
+  return `<section class="mobi-card"><img src="assets/brand/mobi.png" alt="Mobi" class="mobi-img"><div class="grow"><b>${esc(hi)}! ${t('Aku Mobi.')}</b><p>${esc(msg)}</p></div><a class="btn sm primary" href="#/assistant">${icon('spark', 15)} ${t('Tanya Mobi')}</a></section>`;
+}
+
+function spendCalendar(exp) {
+  const end = new Date(); end.setHours(0, 0, 0, 0);
+  const start = addDays(end, -(7 * 12 - 1) - ((end.getDay() + 6) % 7));
+  const days = [1, 2, 3, 4, 5, 6, 0];
+  const cols = [], values = days.map(() => []);
+  const byDay = {};
+  for (const x of exp) { const k = ymdLocal(toDate(x.date)); byDay[k] = (byDay[k] || 0) + x.amount; }
+  for (let w = 0; w < 12; w++) {
+    const ws = addDays(start, w * 7);
+    cols.push(`${ws.getDate()}/${ws.getMonth() + 1}`);
+    days.forEach((dd, i) => { const dt = addDays(ws, i); values[i].push(dt > end ? null : (byDay[ymdLocal(dt)] || 0)); });
+  }
+  return { rows: days.map(dName), cols, values };
+}
+const ymdLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 const legendRow = (items) => `<div class="legend-row mt">${items.map(([l, c]) => `<span><i style="background:${c}"></i>${esc(l)}</span>`).join('')}</div>`;
 export { F as dashboardFilters, upcomingBills };
