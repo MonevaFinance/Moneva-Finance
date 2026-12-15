@@ -22,7 +22,7 @@ export function openQuick() {
   openSheet({
     title: t('Catat transaksi'),
     body: `<div class="quick">${opts.map(([k, ic, c, l, s]) => `<button data-q="${k}"><span class="qi" style="background:${c}">${icon(ic, 20)}</span><b>${esc(l)}</b><small>${esc(s)}</small></button>`).join('')}</div>
-      ${!aiAvailable() ? `<p class="note mt">${icon('info', 14)} ${t('Fitur AI aktif setelah kamu masuk akun cloud atau mengisi API key Gemini di Pengaturan. Tanpa AI, suara tetap bisa dicatat dengan pengurai bawaan.')}</p>` : ''}`,
+      ${!aiAvailable() ? `<p class="note mt">${icon('info', 14)} ${t('Masuk akun agar scan struk dan suara dibaca AI. Tanpa akun, suara tetap dicatat dengan pengurai bawaan.')}</p>` : ''}`,
     onMount: (el, close) => el.querySelectorAll('[data-q]').forEach(x => x.onclick = async () => {
       close();
       const q = x.dataset.q;

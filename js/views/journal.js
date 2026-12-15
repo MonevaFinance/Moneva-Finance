@@ -10,10 +10,45 @@ import { openTxForm } from './input.js';
 
 const MOODS = [[1, '😣', 'Berat'], [2, '😟', 'Cemas'], [3, '😐', 'Biasa'], [4, '🙂', 'Baik'], [5, '😄', 'Lega']];
 let draft = { mood: 3, content: '' };
+let shown = 12;
+const dayKey = (d) => { const x = toDate(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+function groupDays(entries) {
+  const m = new Map();
+  for (const j of entries) { const k = dayKey(j.date); if (!m.has(k)) m.set(k, []); m.get(k).push(j); }
+  return [...m.entries()].map(([key, list]) => ({ key, list }));
+}
+const moodOf = (j) => MOODS.find(x => x[0] === j.mood) || MOODS[2];
+// Kartu per hari: ukurannya selalu sama, isi dipotong; buka untuk membaca semuanya.
+function dayCard({ key, list }) {
+  const latest = list[0];
+  const flags = list.map(j => journalFlags(j.content));
+  const stress = flags.some(f => f.stress.length), fomo = flags.some(f => f.fomo.length);
+  return `<button type="button" class="jday" data-day="${key}">
+    <div class="jd-h"><span class="jd-moods">${[...new Set(list.map(j => moodOf(j)[1]))].slice(0, 4).join('')}</span><b>${fmtDate(latest.date)}</b>
+      ${stress ? `<span class="badge want">${t('stres')}</span>` : ''}${fomo ? `<span class="badge red">FOMO</span>` : ''}</div>
+    <p class="jd-text">${esc(latest.content)}</p>
+    <div class="jd-f"><span>${list.length > 1 ? t('{n} catatan hari ini', { n: list.length }) : t('1 catatan')}${list.some(j => j.ai_reflection) ? ' · ' + t('ada refleksi Mobi') : ''}</span><span class="jd-open">${t('Buka')} ${icon('chevronR', 14)}</span></div></button>`;
+}
+function openDay(key) {
+  const list = db.rows('journals').filter(j => dayKey(j.date) === key).sort((a, c) => toDate(a.date) - toDate(c.date));
+  if (!list.length) return;
+  openSheet({
+    title: fmtDate(list[0].date), wide: true,
+    body: `<div class="note" style="margin-top:-6px">${t('{n} catatan', { n: list.length })}</div>${list.map(j => { const f = journalFlags(j.content); const m = moodOf(j); return `<div class="entry"><div class="h"><span style="font-size:22px">${m[1]}</span><b>${new Date(j.date).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</b><span class="note">${t(m[2])}</span>
+      ${f.stress.length ? `<span class="badge want">${t('stres')}</span>` : ''}${f.fomo.length ? `<span class="badge red">FOMO</span>` : ''}
+      <span style="margin-left:auto" class="row"><button class="btn sm ghost" data-reflect="${j.id}" title="${t('Refleksi Mobi')}">${icon('spark', 15)}</button><button class="btn sm ghost" data-delj="${j.id}" aria-label="${t('Hapus')}">${icon('trash', 15)}</button></span></div>
+      <p>${esc(j.content)}</p>${j.ai_reflection ? `<div class="reflect"><img src="assets/brand/mobi-head.png" alt="Mobi">${esc(j.ai_reflection)}</div>` : ''}</div>`; }).join('')}`,
+    onMount: (s, close) => {
+      s.querySelectorAll('[data-reflect]').forEach(x => x.onclick = async () => { await reflect(x.dataset.reflect); close(); setTimeout(() => openDay(key), 250); });
+      s.querySelectorAll('[data-delj]').forEach(x => x.onclick = async () => { if (await confirmDialog(t('Hapus jurnal ini?'), { ok: t('Hapus'), danger: true })) { await db.remove('journals', x.dataset.delj); close(); setTimeout(() => openDay(key), 250); } });
+    },
+  });
+}
 
 export function render() {
   const warns = impulseWarnings();
   const entries = db.rows('journals').sort((a, c) => toDate(c.date) - toDate(a.date));
+  const days = groupDays(entries);
   const wishes = db.rows('wishes').sort((a, c) => (a.status === 'waiting' ? -1 : 1) - (c.status === 'waiting' ? -1 : 1) || toDate(a.wait_until) - toDate(c.wait_until));
   const held = sum(wishes.filter(w => w.status === 'skipped'), w => w.price);
   return `<div class="page-h"><h1>${t('Jurnal Mindful')}</h1></div>
@@ -25,10 +60,7 @@ export function render() {
         <textarea class="input" data-content rows="5" placeholder="${t('mis. Hari ini capek dan lihat teman-teman pamer barang baru, jadi pengen checkout…')}">${esc(draft.content)}</textarea>
         <div class="row mt"><span class="note grow">${t('Privat: hanya kamu yang bisa membaca jurnal ini.')}</span><button class="btn primary" data-save>${icon('check', 17)} ${t('Simpan jurnal')}</button></div></section>
       <section class="card"><div class="card-h"><div><div class="t">${t('Catatan sebelumnya')}</div></div></div>
-        ${entries.length ? entries.slice(0, 30).map(j => { const f = journalFlags(j.content); const m = MOODS.find(x => x[0] === j.mood) || MOODS[2]; return `<div class="entry"><div class="h"><span style="font-size:22px">${m[1]}</span><b>${fmtDate(j.date, true)}</b>
-          ${f.stress.length ? `<span class="badge want">${t('stres')}</span>` : ''}${f.fomo.length ? `<span class="badge red">FOMO</span>` : ''}
-          <span style="margin-left:auto" class="row"><button class="btn sm ghost" data-reflect="${j.id}" title="${t('Refleksi AI')}">${icon('spark', 15)}</button><button class="btn sm ghost" data-delj="${j.id}" aria-label="${t('Hapus')}">${icon('trash', 15)}</button></span></div>
-          <p>${esc(j.content)}</p>${j.ai_reflection ? `<div class="reflect">${esc(j.ai_reflection)}</div>` : ''}</div>`; }).join('') : empty('journal', t('Belum ada jurnal'), t('Mulai dengan satu kalimat tentang perasaanmu hari ini.'))}
+        ${entries.length ? `<div class="jdays">${days.slice(0, shown).map(dayCard).join('')}</div>${days.length > shown ? `<div class="center mt"><button class="btn" data-morej>${t('Tampilkan lebih banyak')} (${days.length - shown})</button></div>` : ''}` : empty('journal', t('Belum ada jurnal'), t('Mulai dengan satu kalimat tentang perasaanmu hari ini.'))}
       </section>
     </div>
     <div class="stack">
@@ -62,12 +94,12 @@ export function mount(el) {
     toast(t('Jurnal tersimpan'));
     if ((f.stress.length || f.fomo.length || row.mood <= 2)) {
       setTimeout(() => openSheet({ title: t('Pelan-pelan dulu ya'), body: `<div class="alert info">${icon('heart', 20)}<div><p>${t('Sepertinya hari ini terasa berat. Saat emosi naik, kita lebih mudah belanja impulsif. Mau tunda belanja keinginan sampai besok?')}</p></div></div>
-        <div class="row"><button class="btn grow" data-ok>${t('Oke, aku tunda')}</button>${aiAvailable() ? `<button class="btn primary grow" data-r>${icon('spark', 16)} ${t('Minta refleksi AI')}</button>` : ''}</div>`,
-        onMount: (s, close) => { s.querySelector('[data-ok]').onclick = close; s.querySelector('[data-r]')?.addEventListener('click', () => { close(); reflect(row.id); }); } }), 300);
+        <div class="row"><button class="btn grow" data-ok>${t('Oke, aku tunda')}</button>${aiAvailable() ? `<button class="btn primary grow" data-r>${icon('spark', 16)} ${t('Minta refleksi Mobi')}</button>` : ''}</div>`,
+        onMount: (s, close) => { s.querySelector('[data-ok]').onclick = close; s.querySelector('[data-r]')?.addEventListener('click', async () => { close(); await reflect(row.id); openDay(dayKey(row.date)); }); } }), 300);
     }
   };
-  el.querySelectorAll('[data-reflect]').forEach(x => x.onclick = () => reflect(x.dataset.reflect));
-  el.querySelectorAll('[data-delj]').forEach(x => x.onclick = async () => { if (await confirmDialog(t('Hapus jurnal ini?'), { ok: t('Hapus'), danger: true })) db.remove('journals', x.dataset.delj); });
+  el.querySelectorAll('[data-day]').forEach(x => x.onclick = () => openDay(x.dataset.day));
+  el.querySelector('[data-morej]')?.addEventListener('click', () => { shown += 12; rer(); });
   el.querySelector('[data-wish]').onsubmit = async (e) => {
     e.preventDefault(); const E = e.target.elements;
     await db.add('wishes', { name: E.name.value.trim(), price: Number(E.price.value.replace(/\D/g, '')) || 0, reason: E.reason.value.trim(), wait_until: addDays(new Date(), Number(E.wait.value)).toISOString(), status: 'waiting' });
@@ -89,7 +121,7 @@ export function mount(el) {
 
 async function reflect(id) {
   const j = db.byId('journals', id); if (!j) return;
-  if (!aiAvailable()) { toast(t('AI belum aktif. Masuk akun cloud atau isi API key Gemini di Pengaturan.'), 'err'); return; }
+  if (!aiAvailable()) { toast(t('Masuk akun dulu untuk memakai refleksi Mobi.'), 'err'); return; }
   toast(t('Meminta refleksi…'));
   try {
     const week = txs().filter(x => x.type === 'expense' && toDate(x.date) > addDays(j.date, -7) && toDate(x.date) <= addDays(j.date, 2));

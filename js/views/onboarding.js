@@ -29,11 +29,11 @@ function draw(root) {
   let body = '';
   if (st.step === 0) {
     body = `<div class="hero">${logoFull()}<h1 class="sr">Moneva</h1><div class="orn-line">${star(16)}</div>
-      <p>${t('Satu tempat untuk keuangan pribadi, kas organisasi, dan pembukuan usaha. Catat lewat foto struk atau suara, sadari pola belanja emosional, dan dapatkan laporan Excel yang rapi otomatis.')}</p></div>
+      <p>${t('Satu platform untuk keuangan pribadi, kas organisasi, dan pembukuan usaha. Catat lewat foto struk atau suara, kenali pola belanja emosionalmu, dan terima laporan Excel yang tersusun otomatis.')}</p></div>
       <div class="grid g3 mb">
-        ${feature('camera', t('Catat tanpa ribet'), t('Scan struk, perintah suara, dan split bill.'))}
+        ${feature('camera', t('Pencatatan Praktis'), t('Scan struk, perintah suara, dan split bill.'))}
         ${feature('heart', t('Mindful finance'), t('Jurnal emosi & peringatan belanja impulsif.'))}
-        ${feature('file', t('Laporan estetik'), t('Dashboard interaktif & Excel siap pakai.'))}
+        ${feature('file', t('Laporan Otomatis'), t('Dashboard interaktif & Excel siap pakai.'))}
       </div>
       <div class="stack" style="max-width:380px;margin:0 auto">
         <button class="btn primary block" data-next>${t('Mulai sekarang')} ${icon('chevronR', 18)}</button>

@@ -36,7 +36,7 @@ export function show() {
   }
   const words = String(b.name).trim().split(/\s+/);
   const last = words.length > 1 ? words.pop() : '';
-  const mobile = innerWidth < 760;
+  const mobile = innerWidth < 760 || innerWidth < innerHeight;
   const el = document.createElement('div');
   el.className = 'cover';
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', t('Sampul'));

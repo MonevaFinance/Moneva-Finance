@@ -26,7 +26,7 @@ Moneva adalah satu aplikasi keuangan *all-in-one* yang ringan, estetik, dan bisa
 
 **Dashboard interaktif** bergaya laporan premium: chip filter bulan/dompet/sesi/channel/bidang, kartu KPI berilustrasi, grafik garis, donat, batang, kolom; semua responsif dengan tooltip. Tema **terang/gelap** dan bahasa **Indonesia/English** bisa dipilih kapan saja.
 
-**Sampul persona**: setelah memilih mode, sampul berganti ilustrasi bergaya buku catatan sesuai peran: meja jurnal (Personal), gedung sekretariat dengan papan nama organisasi pengguna (Bendahara), dan satu toko sesuai bidang UMKM (F&B, Retail, Jasa) dengan papan nama usaha pengguna. Mode gelap memakai versi senja otomatis.
+**Sampul persona**: setelah memilih mode, sampul berganti ilustrasi vektor buatan Moneva (js/scenes.js) sesuai peran: meja jurnal keuangan (Personal), gedung organisasi dengan papan nama organisasi pengguna (Bendahara), dan satu toko sesuai bidang UMKM (warung makan, toko kelontong, laundry) dengan papan nama usaha pengguna. Mode gelap otomatis berganti malam: bulan, bintang, dan lampu menyala.
 
 **Akuntansi (Bendahara & UMKM)**: cukup isi jurnal umum. Transaksi kas (manual, scan, suara, kasir) otomatis menjadi jurnal, lalu Moneva menyusun buku besar, neraca saldo, jurnal penyesuaian (template + manual), neraca saldo setelah penyesuaian, neraca lajur 10 kolom, laporan keuangan, jurnal penutup, dan neraca saldo setelah penutupan. Format laporan dipilih per buku: **Umum** (laba rugi, perubahan modal, neraca, arus kas) atau **Nirlaba ISAK 35** (penghasilan komprehensif, perubahan aset neto, posisi keuangan, arus kas).
 
@@ -64,7 +64,8 @@ js/analytics.js                            agregat, deteksi impulsif, next move
 js/charts.js, js/covers.js, js/icons.js    grafik SVG, ilustrasi sampul, ikon
 js/xlsx.js, js/export.js, js/export-acc.js penulis Excel + isi laporan per mode + lembar akuntansi
 js/accounting.js                           mesin siklus akuntansi (jurnal → laporan → penutupan)
-assets/brand, assets/covers                logo, maskot Mobi, sampul persona
+assets/brand                               logo & maskot Mobi
+js/scenes.js                               ilustrasi sampul (vektor, siang/malam)
 js/ai.js, js/ai-prompts.js                 klien AI & prompt Gemini
 js/i18n.js, js/lang-en.js                  bahasa Indonesia / Inggris
 js/views/*                                 halaman

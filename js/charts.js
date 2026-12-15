@@ -39,6 +39,10 @@ function draw(el) {
 }
 
 // ---------- skala ----------
+// perkiraan lebar teks (px) untuk font UI ukuran fs
+const textW = (str, fs = 11) => String(str).length * fs * 0.58 + 2;
+const fitText = (str, maxW, fs = 11) => { str = String(str); if (textW(str, fs) <= maxW) return str; const n = Math.max(1, Math.floor((maxW - 2) / (fs * 0.58)) - 1); return str.slice(0, n).trimEnd() + '…'; };
+
 function niceMax(v) {
   if (v <= 0) return 1;
   const p = Math.pow(10, Math.floor(Math.log10(v)));
@@ -120,7 +124,7 @@ function donut(sp, W, H) {
   const cv = String(center.value ?? ''), inner = (R - th / 2) * 2 * 0.86;
   const fs = Math.max(12, Math.min(r * 0.34, inner / Math.max(1, cv.length * 0.58)));
   const c = `<text x="${cx}" y="${cy + 2}" text-anchor="middle" class="donut-val" style="font-size:${fs.toFixed(1)}px">${esc(cv)}</text>
-    <text x="${cx}" y="${cy + 6 + Math.max(12, r * 0.2)}" text-anchor="middle" class="donut-lbl">${esc(center.label ?? '')}</text>`;
+    <text x="${cx}" y="${cy + 6 + Math.max(12, r * 0.2)}" text-anchor="middle" class="donut-lbl">${esc(fitText(center.label ?? '', inner * 0.92, 11))}</text>`;
   let svg = `<svg width="${narrow ? W : size + 12}" height="${H}" viewBox="0 0 ${narrow ? W : size + 12} ${H}">${arcs}${c}</svg>`;
   if (!legend) return svg;
   const leg = items.map(it => `<li ${tip(`<b>${it.label}</b><br>${fmt(it.value)} · ${((it.value / total) * 100).toFixed(1)}%`)}><i style="background:${it.color}"></i><span>${esc(it.label)}</span><em>${((it.value / total) * 100).toFixed(0)}%</em></li>`).join('');
@@ -134,7 +138,7 @@ function hbar(sp, W, H) {
   const { items = [], fmt = fmtDefault, color = 'var(--c1)', max, labelW, suffix } = sp;
   const n = items.length || 1;
   const lw = Math.min(labelW || Math.max(70, Math.min(170, W * 0.32)), W * 0.42);
-  const vw = 64;
+  const vw = Math.min(96, Math.max(54, ...items.map(it => textW(String(it.display ?? fmt(it.value)) + (suffix || ''), 10.5) + 10)));
   const rowH = (H - 6) / n, bh = Math.min(22, rowH * 0.62);
   const mx = max || Math.max(1, ...items.map(i => Math.max(i.value || 0, i.target || 0)));
   const iw = W - lw - vw - 12;
@@ -144,14 +148,17 @@ function hbar(sp, W, H) {
     const w = Math.max(2, (Math.max(0, it.value || 0) / mx) * iw);
     const col = it.color || (it.highlight ? 'var(--c3)' : (sp.mutedOthers && i > 0 ? 'var(--bar-muted)' : color));
     const label = String(it.label);
-    const short = label.length > Math.floor(lw / 6.4) ? label.slice(0, Math.floor(lw / 6.4) - 1) + '…' : label;
+    const short = fitText(label, lw - 14, 11.5);
     out += `<text x="${lw - 10}" y="${y + bh / 2 + 4}" class="axis lbl" text-anchor="end">${esc(short)}</text>`;
     if (it.target) {
       const tw = (it.target / mx) * iw;
       out += `<rect x="${lw}" y="${y}" width="${tw}" height="${bh}" rx="3" class="bar-target"/>`;
     }
     out += `<rect x="${lw}" y="${y}" width="${w}" height="${bh}" rx="3" style="fill:${col};--d:${i * 50}ms" class="bar-h" ${tip(`<b>${label}</b><br>${fmt(it.value)}${it.note ? '<br>' + it.note : ''}`)}/>`;
-    out += `<text x="${lw + w + 8}" y="${y + bh / 2 + 4}" class="axis val">${esc(it.display ?? fmt(it.value))}${suffix || ''}</text>`;
+    const vt = String(it.display ?? fmt(it.value)) + (suffix || '');
+    const after = lw + Math.max(w, it.target ? (it.target / mx) * iw : 0) + 8;
+    if (after + textW(vt, 10.5) <= W - 2) out += `<text x="${after}" y="${y + bh / 2 + 4}" class="axis val">${esc(vt)}</text>`;
+    else out += `<text x="${W - 2}" y="${y + bh / 2 + 4}" class="axis val" text-anchor="end">${esc(vt)}</text>`;
   });
   return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${out}</svg>`;
 }
@@ -188,7 +195,8 @@ function columns(sp, W, H) {
       body += `<rect x="${bx}" y="${top}" width="${bw}" height="${Math.max(0, bottom - top)}" rx="${stacked ? 2 : 3}" style="fill:${col};--d:${i * 35}ms" class="bar-v" ${tip(`<b>${l}</b><br>${s.name ? s.name + ': ' : ''}${fmt(v)}`)}/>`;
       acc += v;
     });
-    if (showVals && totals[i] > 0) body += `<text x="${gx + groupW / 2}" y="${y(totals[i]) - 6}" class="axis val" text-anchor="middle">${esc(sp.vfmt ? sp.vfmt(totals[i]) : rpShort(totals[i], true))}</text>`;
+    const vtxt = sp.vfmt ? sp.vfmt(totals[i]) : rpShort(totals[i], true);
+    if (showVals && totals[i] > 0 && textW(vtxt, 10.5) <= slot - 2) body += `<text x="${gx + groupW / 2}" y="${Math.max(12, y(totals[i]) - 6)}" class="axis val" text-anchor="middle">${esc(vtxt)}</text>`;
     const step = Math.ceil(n / Math.max(1, Math.floor(iw / 40)));
     if (i % step === 0) body += `<text x="${padL + i * slot + slot / 2}" y="${H - 7}" class="axis" text-anchor="middle">${esc(l)}</text>`;
   });

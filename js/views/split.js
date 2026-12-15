@@ -61,7 +61,7 @@ export function openSplit(init = {}) {
       ${S.items.length ? `<div class="card flat" style="background:var(--surface-2)"><div class="caps" style="margin-bottom:6px">${icon('spark', 13)} ${t('Bagi dengan instruksi')}</div>
         <div class="row"><input class="input grow" data-instr placeholder="${t('mis. Andi ayam bakar & es teh, nasi berdua sama Sari, sisanya Saya')}">
         ${speechSupported() || aiAvailable() ? `<button class="btn" data-mic aria-label="${t('Rekam suara')}">${icon('mic', 16)}</button>` : ''}<button class="btn primary" data-ai>${icon('send', 16)}</button></div>
-        ${!aiAvailable() ? `<p class="note">${t('Butuh AI aktif (akun cloud atau API key Gemini).')}</p>` : ''}</div>` : ''}
+        ${!aiAvailable() ? `<p class="note">${t('Masuk akun untuk membagi otomatis dengan AI.')}</p>` : ''}</div>` : ''}
 
       <div class="cols-3"><label class="field"><span>${t('Pajak (%)')}</span><input class="input" data-pct="tax" value="${S.tax}" inputmode="decimal"></label>
         <label class="field"><span>${t('Servis (%)')}</span><input class="input" data-pct="service" value="${S.service}" inputmode="decimal"></label>

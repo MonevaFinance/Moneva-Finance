@@ -1,54 +1,24 @@
-// Sampul persona memakai ilustrasi Moneva (assets/covers):
-//   personal → jurnal keuangan di meja · bendahara → kampus (papan = nama organisasi)
+// Sampul persona: ilustrasi vektor buatan Moneva (js/scenes.js)
+//   personal → meja jurnal keuangan · bendahara → gedung organisasi (papan = nama organisasi)
 //   umkm → satu toko sesuai bidang (papan = nama usaha pengguna)
-// Mode gelap: nuansa senja dibuat otomatis lewat lapisan warna.
-import { esc } from './util.js';
+// Mode gelap: matahari diganti bulan & bintang, jendela dan lampu menyala.
+import { drawScene, SCENE_W, SCENE_H, SCENE_FOCUS } from './scenes.js';
+import { t } from './i18n.js';
 
-// Koordinat papan nama pada gambar asli 2576×1449 (lihat assets/covers/signs.json)
-const SIGNS = {
-  fnb: { box: [1676, 721, 1993, 781], ink: '#6B3A1F' },
-  jasa: { box: [1627, 644, 2008, 717], ink: '#3E5A6E' },
-  retail: { box: [1668, 726, 2000, 787], ink: '#5E3B22' },
-  org: { box: [1688, 952, 2065, 991], ink: '#5A3B26' },
-};
-const W = 2576, H = 1449;
-// area fokus untuk layar sempit (potret)
-const FOCUS = {
-  personal: '1150 110 1420 1240',
-  bendahara: '1120 470 1456 1000',
-  fnb: '1300 420 1100 950', jasa: '1300 420 1100 950', retail: '1300 300 1100 1060',
-};
-
-export function coverImage(book) {
-  if (book?.mode === 'personal') return { src: 'assets/covers/persona.jpg', key: 'personal' };
-  if (book?.mode === 'bendahara') return { src: 'assets/covers/organisasi.jpg', key: 'bendahara', sign: SIGNS.org, label: book.settings?.org_name || book.name };
+export function coverKind(book) {
+  if (book?.mode === 'personal') return { key: 'personal', label: '' };
+  if (book?.mode === 'bendahara') return { key: 'bendahara', label: book.settings?.org_name || book.name || '' };
   const s = ['fnb', 'jasa', 'retail'].includes(book?.sector) ? book.sector : 'fnb';
-  return { src: `assets/covers/umkm-${s}.jpg`, key: s, sign: SIGNS[s], label: book?.name || '' };
+  return { key: s, label: book?.name || '' };
 }
 
 let seq = 0;
 export function coverSVG(book, theme = 'light', { mobile = false } = {}) {
-  const c = coverImage(book);
-  const id = 'cv' + (++seq);
-  const vb = mobile ? FOCUS[c.key] : `0 0 ${W} ${H}`;
-  let sign = '';
-  if (c.sign && c.label) {
-    const [x0, y0, x1, y1] = c.sign.box;
-    const bw = x1 - x0, bh = y1 - y0, text = String(c.label).trim();
-    const fs = Math.min(bh * 0.62, (bw * 0.9) / Math.max(4, text.length * 0.6));
-    sign = `<text x="${(x0 + x1) / 2}" y="${(y0 + y1) / 2}" dy="0.36em" text-anchor="middle" font-family="Plus Jakarta Sans, Poppins, Arial, sans-serif" font-weight="800" font-size="${fs.toFixed(1)}" fill="${c.sign.ink}" letter-spacing="${(fs * 0.04).toFixed(1)}">${esc(text)}</text>`;
-  }
-  const dusk = theme === 'dark' ? `
-    <defs>
-      <linearGradient id="${id}d" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#2A0E3A"/><stop offset=".55" stop-color="#7A2E6E"/><stop offset="1" stop-color="#3A1530"/>
-      </linearGradient>
-      <radialGradient id="${id}g" cx=".72" cy=".18" r=".35"><stop offset="0" stop-color="#FFC27A" stop-opacity=".55"/><stop offset="1" stop-color="#FFC27A" stop-opacity="0"/></radialGradient>
-    </defs>
-    <rect width="${W}" height="${H}" fill="url(#${id}d)" style="mix-blend-mode:multiply" opacity=".78"/>
-    <rect width="${W}" height="${H}" fill="url(#${id}g)" style="mix-blend-mode:screen"/>` : '';
-  return `<svg viewBox="${vb}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" role="presentation">
-    <image href="${c.src}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/>${sign}${dusk}</svg>`;
+  const c = coverKind(book);
+  const id = 'cv' + (++seq) + '_';
+  const vb = mobile ? SCENE_FOCUS[c.key] : `0 0 ${SCENE_W} ${SCENE_H}`;
+  return `<svg viewBox="${vb}" preserveAspectRatio="${mobile ? 'xMidYMid slice' : 'xMaxYMid slice'}" xmlns="http://www.w3.org/2000/svg" role="presentation">
+    ${drawScene(c.key, { night: theme === 'dark', label: c.label, T: t, id })}</svg>`;
 }
 
 // Logo Moneva (gambar); versi gelap otomatis mengikuti tema

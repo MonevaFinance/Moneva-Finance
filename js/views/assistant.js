@@ -32,7 +32,7 @@ export function render() {
       </div>
       <div class="suggest mt">${suggestions(b.mode).map(s => `<button class="chip soft" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
       <form class="row mt" data-f><input class="input grow" name="q" placeholder="${t('Tanya Mobi apa saja tentang keuanganmu…')}" autocomplete="off" ${busy ? 'disabled' : ''}><button class="btn primary" ${busy ? 'disabled' : ''}>${icon('send', 17)}</button></form>
-      ${!aiAvailable() ? `<p class="note">${icon('info', 13)} ${t('AI belum aktif. Masuk akun cloud, atau isi API key Gemini pribadi di Pengaturan.')} <a href="#/settings">${t('Buka Pengaturan')}</a></p>` : `<p class="note">${t('Jawaban AI bisa keliru. Bukan nasihat investasi berlisensi.')}</p>`}
+      ${!aiAvailable() ? `<p class="note">${icon('info', 13)} ${t('Mobi aktif setelah kamu masuk akun.')} <a href="#/settings">${t('Masuk / Daftar')}</a></p>` : `<p class="note">${t('Jawaban AI bisa keliru. Bukan nasihat investasi berlisensi.')}</p>`}
     </section>
     <section class="card" style="align-self:start"><div class="card-h"><div><div class="t">${b.mode === 'umkm' ? t('Next move otomatis') : b.mode === 'personal' ? t('Sinyal perilaku') : t('Catatan')}</div><div class="s">${t('Berbasis aturan, tanpa AI')}</div></div></div>
       ${rules.length ? `<div style="white-space:pre-wrap;color:var(--text-2);font-size:13px;display:grid;gap:8px">${rules.map(r => `<div>${esc(r)}</div>`).join('')}</div>` : `<p class="muted">${t('Belum ada sinyal penting. Terus catat transaksimu ya.')}</p>`}
@@ -45,7 +45,7 @@ export function mount(el) {
   const rer = () => { el.innerHTML = render(); mount(el); };
   const ask = async (q) => {
     if (busy || !q.trim()) return;
-    if (!aiAvailable()) { toast(t('AI belum aktif'), 'err'); return; }
+    if (!aiAvailable()) { toast(t('Masuk akun dulu untuk bertanya ke Mobi.'), 'err'); return; }
     const msgs = load(); msgs.push({ role: 'user', text: q.trim() }); save(msgs);
     busy = true; rer();
     try {

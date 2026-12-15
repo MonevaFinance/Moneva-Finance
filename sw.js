@@ -1,10 +1,10 @@
 // Service worker Moneva: aplikasi tetap terbuka saat offline (cache-first untuk aset sendiri)
 // dan klik notifikasi membuka aplikasi.
-const VERSION = 'moneva-v3';
+const VERSION = 'moneva-v4';
 const ASSETS = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/db.js', 'js/schema.js', 'js/config.js', 'js/util.js', 'js/i18n.js', 'js/lang-en.js', 'js/icons.js', 'js/charts.js',
-  'js/covers.js', 'js/ui.js', 'js/personas.js', 'js/analytics.js', 'js/seed.js', 'js/ai.js', 'js/ai-prompts.js', 'js/xlsx.js', 'js/export.js', 'js/export-acc.js', 'js/accounting.js',
+  'js/covers.js', 'js/scenes.js', 'js/ui.js', 'js/personas.js', 'js/analytics.js', 'js/seed.js', 'js/ai.js', 'js/ai-prompts.js', 'js/xlsx.js', 'js/export.js', 'js/export-acc.js', 'js/accounting.js',
   'js/views/dashboard.js', 'js/views/transactions.js', 'js/views/input.js', 'js/views/split.js', 'js/views/wallets.js', 'js/views/journal.js',
   'js/views/goals.js', 'js/views/calendar.js', 'js/views/reports.js', 'js/views/products.js', 'js/views/budget.js', 'js/views/assistant.js',
   'js/views/settings.js', 'js/views/onboarding.js', 'js/views/cover.js', 'js/views/auth.js', 'js/views/accounting.js',

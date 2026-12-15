@@ -4,14 +4,13 @@ import { t, getLang, setLang } from '../i18n.js';
 import { icon } from '../icons.js';
 import { toast, confirmDialog, openSheet } from '../ui.js';
 import { esc, download, pct } from '../util.js';
-import { localKey, setLocalKey } from '../ai.js';
 import { MODES, UMKM } from '../personas.js';
 
 let deferredInstall = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; });
 
 export function render() {
-  const b = db.book(), cfg = db.cloudConfig();
+  const b = db.book();
   const cloud = db.state.mode === 'cloud';
   const th = document.documentElement.dataset.theme;
   const perm = 'Notification' in window ? Notification.permission : 'unsupported';
@@ -36,22 +35,16 @@ export function render() {
       + (perm === 'granted' ? `<button class="btn sm mt" data-testnotif>${t('Kirim notifikasi uji')}</button>` : ''))}
   </div>
   <div class="stack">
-    ${sec(t('Akun & sinkron cloud'), cloud
+    ${sec(t('Akun'), cloud
       ? `${line(t('Masuk sebagai'), `<button class="btn sm" data-logout>${icon('logout', 15)} ${t('Keluar')}</button>`, esc(db.state.user?.email))}
          ${line(t('Sinkronkan sekarang'), `<button class="btn sm" data-sync>${icon('cloud', 15)} ${t('Sinkron')}</button>`, t('Data otomatis tersimpan ke Supabase setiap ada perubahan.'))}
+         <div class="alert ok mt">${icon('spark', 18)}<div><b>${t('Mobi & fitur AI aktif')}</b><p>${t('Scan struk, input suara, split bill, refleksi jurnal, dan tanya Mobi siap dipakai.')}</p></div></div>
          ${line(t('Pindahkan data lokal'), `<button class="btn sm" data-upload>${icon('upload', 15)} ${t('Unggah')}</button>`, t('Salin buku yang dulu dibuat tanpa akun ke akun ini.'))}
          ${b.mode !== 'personal' ? `<div class="caps mt">${t('Anggota tim buku ini')}</div><div data-members class="list"><div class="loading"><span class="spinner"></span></div></div>
            <form data-invite class="row mt"><input class="input grow" type="email" name="email" placeholder="${t('email anggota (sudah punya akun Moneva)')}" required><select class="input" name="role" style="width:auto"><option value="editor">${t('Editor')}</option><option value="viewer">${t('Lihat saja')}</option></select><button class="btn primary">${t('Undang')}</button></form>` : ''}`
-      : `<p class="note" style="margin-top:0">${t('Saat ini Moneva berjalan dalam mode lokal: data hanya ada di perangkat ini. Hubungkan ke Supabase agar data tersinkron di HP & laptop, bisa dibagikan ke tim, dan fitur AI berjalan aman lewat server.')}</p>
-        <form data-cloud><label class="field"><span>Supabase URL</span><input class="input" name="url" value="${esc(cfg.url)}" placeholder="https://xxxx.supabase.co"></label>
-        <label class="field"><span>Anon public key</span><input class="input" name="key" value="${esc(cfg.key)}" placeholder="eyJhbGciOi…"></label>
-        <div class="row"><button class="btn primary grow">${icon('cloud', 16)} ${t('Simpan & masuk')}</button></div></form>`)}
-
-    ${sec(t('Kecerdasan buatan (Gemini)'), cloud
-      ? `<div class="alert ok">${icon('check', 18)}<div><b>${t('AI aktif lewat server')}</b><p>${t('Scan struk, perintah suara, split bill, refleksi jurnal, dan asisten memakai Edge Function Supabase. API key aman di server.')}</p></div></div>`
-      : `<p class="note" style="margin-top:0">${t('Di mode lokal, kamu bisa memakai API key Gemini pribadimu (gratis dari Google AI Studio). Key hanya disimpan di perangkat ini dan dikirim langsung ke Google.')}</p>
-        <form data-ai class="row"><input class="input grow" name="key" type="password" value="${esc(localKey())}" placeholder="AIza…" autocomplete="off"><button class="btn primary">${t('Simpan')}</button></form>
-        <p class="note"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">${t('Buat API key di Google AI Studio')}</a> · ${localKey() ? `<span class="badge need">${t('Key tersimpan')}</span>` : `<span class="badge">${t('Belum ada key')}</span>`}</p>`)}
+      : `<p class="note" style="margin-top:0">${t('Kamu sedang memakai Moneva tanpa akun, jadi data hanya tersimpan di perangkat ini.')}</p>
+        <ul class="benefits"><li>${icon('cloud', 16)} ${t('Data tersinkron di HP & laptop')}</li><li>${icon('spark', 16)} ${t('Mobi, scan struk, dan input suara aktif')}</li>${b.mode !== 'personal' ? `<li>${icon('people', 16)} ${t('Buku bisa dikelola bersama tim')}</li>` : ''}</ul>
+        ${db.cloudConfigured() ? `<button class="btn primary block mt" data-signin>${icon('cloud', 16)} ${t('Masuk / Daftar')}</button>` : `<p class="note">${t('Fitur akun belum tersedia di versi ini.')}</p>`}`)}
 
     ${sec(t('Cadangan data'), line(t('Unduh cadangan'), `<button class="btn sm" data-backup>${icon('download', 15)} JSON</button>`, t('Semua buku & transaksi dalam satu file.'))
       + line(t('Pulihkan dari file'), `<label class="btn sm">${icon('upload', 15)} ${t('Pilih file')}<input type="file" accept="application/json" hidden data-restore></label>`, t('Data dari file digabung dengan data yang ada.')))}
@@ -90,17 +83,10 @@ export function mount(el) {
     const o = { body: t('Notifikasi Moneva berfungsi dengan baik.'), icon: 'assets/icons/icon-192.png' };
     if (reg) reg.showNotification('Moneva', o); else new Notification('Moneva', o);
   });
-  el.querySelector('[data-cloud]')?.addEventListener('submit', async (e) => {
-    e.preventDefault(); const E = e.target.elements;
-    if (!/^https:\/\/.+/.test(E.url.value.trim()) || E.key.value.trim().length < 20) { toast(t('URL atau key Supabase tidak valid'), 'err'); return; }
-    db.setCloudConfig(E.url.value, E.key.value);
-    localStorage.setItem('moneva.useCloud', '1');
-    (await import('./auth.js')).show(document.getElementById('app'));
-  });
+  el.querySelector('[data-signin]')?.addEventListener('click', async () => { localStorage.setItem('moneva.useCloud', '1'); (await import('./auth.js')).show(document.getElementById('app')); });
   el.querySelector('[data-logout]')?.addEventListener('click', async () => { await db.signOut(); toast(t('Kamu sudah keluar')); });
   el.querySelector('[data-sync]')?.addEventListener('click', async () => { try { await db.pullCloud(); toast(t('Tersinkron')); } catch (e) { toast(e.message, 'err'); } });
   el.querySelector('[data-upload]')?.addEventListener('click', async () => { try { const n = await db.uploadLocalToCloud(); toast(n ? t('{n} buku lokal dipindahkan ke akun', { n }) : t('Tidak ada data lokal')); } catch (e) { toast(e.message, 'err'); } });
-  el.querySelector('[data-ai]')?.addEventListener('submit', (e) => { e.preventDefault(); setLocalKey(e.target.elements.key.value); toast(t('API key disimpan di perangkat ini')); app().then(a => a.render()); });
   el.querySelector('[data-backup]').onclick = () => download(`moneva-cadangan-${new Date().toISOString().slice(0, 10)}.json`, new Blob([JSON.stringify(db.snapshot())], { type: 'application/json' }));
   el.querySelector('[data-restore]').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
