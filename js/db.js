@@ -6,6 +6,7 @@
 import { TABLES, BOOK_TABLES } from './schema.js';
 import { CONFIG } from './config.js';
 import { uid } from './util.js';
+import { t } from './i18n.js';
 
 const listeners = new Set();
 export const onChange = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
@@ -169,7 +170,7 @@ export async function pullCloud() {
 
 function normalizeRow(r) {
   const o = { ...r };
-  for (const k of ['amount', 'opening', 'budget', 'price', 'cost', 'target', 'tax_pct', 'service_pct', 'discount'])
+  for (const k of ['amount', 'opening', 'budget', 'price', 'cost', 'target', 'tax_pct', 'service_pct', 'discount', 'stock', 'min_stock', 'dues'])
     if (o[k] != null) o[k] = Number(o[k]);
   return o;
 }
@@ -178,6 +179,8 @@ function normalizeRow(r) {
 export const book = () => state.books.find(b => b.id === state.bookId) || null;
 export const rows = (table) => state.rows[table].filter(r => r.book_id === state.bookId);
 export const byId = (table, id) => state.rows[table].find(r => r.id === id);
+// dompet uang sungguhan (tanpa dompet piutang kasbon)
+export const cashWallets = () => rows('wallets').filter(w => !w.archived && w.kind !== 'receivable');
 
 // ---------- Tulis ----------
 function pick(table, obj) {
@@ -271,9 +274,9 @@ export async function saveReceipt(txId, img) {
 }
 export async function receiptUrl(ref) {
   if (!ref) return null;
-  if (ref.startsWith('sb:')) {
+  if (ref.startsWith('sb:') || ref.startsWith('rb:')) {
     const c = await supabase(); if (!c) return null;
-    const { data } = await c.storage.from('receipts').createSignedUrl(ref.slice(3), 3600);
+    const { data } = await c.storage.from(ref.startsWith('rb:') ? 'reimburse' : 'receipts').createSignedUrl(ref.slice(3), 3600);
     return data?.signedUrl || null;
   }
   return ref;
@@ -359,3 +362,15 @@ export async function wipeLocal() {
   await kvSet('local', null); emit('restore');
 }
 export function flush() { clearTimeout(saveTimer); persistSoon(); }
+
+// ---------- Link publik (transparansi kas & formulir reimburse) ----------
+const randToken = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+export const publicLink = (kind) => rows('public_links').find(l => l.kind === kind && l.active) || null;
+export async function createPublicLink(kind) {
+  if (state.mode !== 'cloud') throw new Error(t('Masuk akun dulu untuk membuat link.'));
+  for (const l of rows('public_links').filter(l => l.kind === kind && l.active)) await update('public_links', l.id, { active: false });
+  return add('public_links', { kind, token: randToken(), active: true });
+}
+export async function disablePublicLink(kind) { for (const l of rows('public_links').filter(l => l.kind === kind && l.active)) await update('public_links', l.id, { active: false }); }
+export const appBase = () => location.href.replace(/[#?].*$/, '').replace(/index\.html$/, '');
+export const publicUrl = (kind, token) => `${appBase()}share.html#${kind === 'reimburse' ? 'r' : 't'}=${token}`;

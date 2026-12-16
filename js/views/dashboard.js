@@ -7,6 +7,7 @@ import { card, kpi, empty } from '../ui.js';
 import { esc, rp, rpShort, pct, num, sum, toDate, mName, dName, ym, addDays, fmtDate } from '../util.js';
 import { txs, filterTx, monthly, rank, peakText, isSale, cogsOf, totalBalance, walletBalance, pocketSpent, goalSaved, impulseWarnings, dismissWarning, nextMoves, upcomingBills } from '../analytics.js';
 import { UMKM, BENDAHARA, kindOf } from '../personas.js';
+import { bepInfo, lowStock, stockOf, openCredits, creditLeft, creditDue, duesAmount, duesPaidFor, duesArrears } from '../biz.js';
 
 const F = { year: new Date().getFullYear(), months: new Set([...Array(12).keys()]), tab: {}, extra: {}, collapsed: true };
 const C = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)', 'var(--c7)', 'var(--c8)'];
@@ -27,7 +28,7 @@ export function render() {
   const all = txs();
   if (!all.length) return head + `<div class="card">${empty('receipt', t('Belum ada transaksi'), t('Mulai catat lewat tombol + : ketik manual, foto struk, atau rekam suara.'), `<button class="btn primary" data-act="add">${icon('plus', 18)} ${t('Catat transaksi pertama')}</button>`)}</div>`;
   const body = b.mode === 'personal' ? personal(b, tab, all) : b.mode === 'bendahara' ? bendahara(b, tab, all) : umkm(b, tab, all);
-  return mobiCard(b) + head + filterBar(b) + body;
+  return mobiCard(b) + todayPanel(b) + head + filterBar(b) + body;
 }
 
 export function mount(el) {
@@ -51,6 +52,8 @@ export function mount(el) {
   el.querySelectorAll('[data-xall]').forEach(x => x.onclick = () => { F.extra[x.dataset.xall] = null; rerender(el); });
   el.querySelector('[data-ftoggle]')?.addEventListener('click', () => { F.collapsed = !F.collapsed; el.querySelector('.filters').classList.toggle('collapsed', F.collapsed); });
   el.querySelectorAll('[data-dismiss]').forEach(x => x.onclick = () => { dismissWarning(x.dataset.dismiss); x.closest('.alert').remove(); });
+  el.querySelector('[data-story]')?.addEventListener('click', async () => (await import('../story.js')).openStory());
+  el.querySelector('[data-bep]')?.addEventListener('click', bepForm);
   el.querySelector('[data-nextai]')?.addEventListener('click', () => { location.hash = '#/assistant?q=nextmove'; });
 }
 async function rerender(el) {
@@ -61,7 +64,7 @@ async function rerender(el) {
 // ---------- filter ----------
 function filterBar(b) {
   const groups = [];
-  if (b.mode === 'personal') groups.push(['wallets', t('Dompet'), db.rows('wallets').filter(w => !w.archived).map(w => [w.id, w.name])]);
+  if (b.mode === 'personal') groups.push(['wallets', t('Dompet'), db.cashWallets().map(w => [w.id, w.name])]);
   if (b.mode === 'bendahara') groups.push(['divisions', t('Bidang'), BENDAHARA.divisions.map(d => [d, d])]);
   if (b.mode === 'umkm') {
     const S = UMKM[b.sector] || UMKM.fnb;
@@ -107,7 +110,7 @@ function personal(b, tab, all) {
     ${kpi('coins', t('Pemasukan'), rpShort(I), t('{n} transaksi masuk', { n: inc.length }))}
     ${kpi('basket', t('Pengeluaran'), rpShort(E), t('Rata-rata {v}/hari', { v: rpShort(E / Math.max(1, new Set(exp.map(x => x.date.slice(0, 10))).size)) }))}
     ${kpi('piggy', t('Ditabung'), rpShort(saved), t('ke {n} target', { n: goals.length }))}
-    ${kpi('wallet', t('Saldo total'), rpShort(totalBalance()), t('{n} dompet', { n: db.rows('wallets').filter(w => !w.archived).length }))}
+    ${kpi('wallet', t('Saldo total'), rpShort(totalBalance()), t('{n} dompet', { n: db.cashWallets().length }))}
     ${kpi('plant', t('Rasio menabung'), pct(I ? saved / I : 0, 1), I - E - saved >= 0 ? t('Sisa {v}', { v: rpShort(I - E - saved) }) : t('Defisit {v}', { v: rpShort(I - E - saved) }))}
   </div>
   ${g('g-wide', card(t('Arus Kas Bulanan'), peakText(mExp, monthLabels()) ? t('Pengeluaran: ') + peakText(mExp, monthLabels()) : '', chart('line', { labels: monthLabels(), series: [{ name: t('Pemasukan'), values: mi.inc, color: 'var(--c2)', dash: true }, { name: t('Pengeluaran'), values: mExp, color: 'var(--c1)' }], height: 250 }) + legendRow([[t('Pengeluaran'), 'var(--c1)'], [t('Pemasukan'), 'var(--c2)']])),
@@ -203,7 +206,7 @@ function bendahara(b, tab, all) {
   return `<div class="grid g5 mt">
     ${kpi('coins', t('Pemasukan'), rpShort(I), t('{n} bukti masuk', { n: inc.length }))}
     ${kpi('basket', t('Pengeluaran'), rpShort(E), t('{n} bukti keluar', { n: exp.length }))}
-    ${kpi('wallet', t('Saldo kas'), rpShort(totalBalance()), t('{n} kas & rekening', { n: db.rows('wallets').filter(w => !w.archived).length }))}
+    ${kpi('wallet', t('Saldo kas'), rpShort(totalBalance()), t('{n} kas & rekening', { n: db.cashWallets().length }))}
     ${kpi('scale', t('Realisasi RAB'), pct(realized / (B || 1)), t('dari {v}', { v: rpShort(B) }))}
     ${kpi('people', t('Sumber dana'), num(src.length), src[0] ? t('{s} terbesar', { s: src[0].label }) : '')}
   </div>
@@ -318,7 +321,7 @@ function mobiCard(b) {
     msg = prev ? (diff >= 0 ? t('Penjualan bulan ini naik {p} dibanding periode yang sama bulan lalu.', { p: pct(diff) }) : t('Penjualan bulan ini turun {p} dibanding periode yang sama bulan lalu.', { p: pct(-diff) })) : t('Catat penjualan pertamamu lewat Kasir Cepat.');
     if (top) msg += ' ' + t('{p} paling laris sejauh ini.', { p: top.label });
   }
-  return `<section class="mobi-card"><img src="assets/brand/mobi.png" alt="Mobi" class="mobi-img"><div class="grow"><b>${esc(hi)}! ${t('Aku Mobi.')}</b><p>${esc(msg)}</p></div><a class="btn sm primary" href="#/assistant">${icon('spark', 15)} ${t('Tanya Mobi')}</a></section>`;
+  return `<section class="mobi-card"><img src="assets/brand/mobi.png" alt="Mobi" class="mobi-img"><div class="grow"><b>${esc(hi)}! ${t('Aku Mobi.')}</b><p>${esc(msg)}</p></div><div class="mobi-actions"><button class="btn sm" data-story>${icon('chart', 15)} ${t('Rekap minggu ini')}</button><a class="btn sm primary" href="#/assistant">${icon('spark', 15)} ${t('Tanya Mobi')}</a></div></section>`;
 }
 
 function spendCalendar(exp) {
@@ -339,3 +342,53 @@ const ymdLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
 
 const legendRow = (items) => `<div class="legend-row mt">${items.map(([l, c]) => `<span><i style="background:${c}"></i>${esc(l)}</span>`).join('')}</div>`;
 export { F as dashboardFilters, upcomingBills };
+
+// ---------- panel "Hari Ini": target & titik impas, stok, kasbon (UMKM) · iuran & reimburse (bendahara) ----------
+function todayPanel(b) {
+  if (b.mode === 'umkm') {
+    const S = UMKM[b.sector] || UMKM.fnb, I = bepInfo(b);
+    const unit = { fnb: t('porsi'), retail: t('barang'), jasa: t('pesanan') }[b.sector] || t('item');
+    const p = I.target ? Math.min(1, I.today / I.target) : 0;
+    const done = I.today >= I.target && I.target > 0;
+    const low = lowStock(), cr = openCredits(), crDue = cr.filter(c => ['overdue', 'soon'].includes(creditDue(c)));
+    return `<div class="grid today mt">
+      <section class="card today-target"><div class="row" style="gap:16px;align-items:center">${ring(p, { size: 86, stroke: 9, color: done ? 'var(--ok)' : 'var(--c1)', label: Math.round(p * 100) + '%' })}
+        <div class="grow"><div class="caps">${t('Target hari ini')}</div><div class="v num">${rp(I.today)} <small>/ ${rpShort(I.target)}</small></div>
+        <p>${done ? t('Target hari ini tercapai! 🎉') : I.unitsLeft ? t('Perlu jual sekitar {n} {u} lagi (rata-rata {v}/{u}).', { n: I.unitsLeft, u: unit, v: rpShort(I.avgUnit) }) : t('Kurang {v} lagi.', { v: rp(I.leftToday) })}</p></div>
+        <button class="icon-btn" data-bep title="${t('Atur target')}" aria-label="${t('Atur target')}">${icon('settings', 17)}</button></div>
+        <div class="bep-line"><span>${t('Titik impas bulan ini')}: <b>${rpShort(I.bepMonth)}</b></span><span>${I.mtd >= I.bepMonth ? `<b class="pos">${t('Sudah balik modal ✓')}</b>` : t('kurang {v}', { v: rpShort(I.bepMonth - I.mtd) })}</span></div>
+        <div class="bar-mini"><i style="width:${Math.min(100, (I.mtd / (I.bepMonth || 1)) * 100).toFixed(1)}%"></i></div></section>
+      <a class="card today-mini" href="#/products"><div class="caps">${t('Stok perlu restock')}</div><div class="v num ${low.length ? 'neg' : ''}">${low.length}</div><p>${low.length ? esc(low.slice(0, 3).map(x => `${x.name} (${stockOf(x)})`).join(', ')) : t('Semua stok aman.')}</p></a>
+      <a class="card today-mini" href="#/credits"><div class="caps">${t('Kasbon belum lunas')}</div><div class="v num">${rpShort(sum(cr, creditLeft))}</div><p>${crDue.length ? t('{n} jatuh tempo dekat/lewat', { n: crDue.length }) : t('{n} pelanggan', { n: cr.length })}</p></a></div>`;
+  }
+  if (b.mode === 'bendahara') {
+    const ms = db.rows('members').filter(m => m.active !== false), now = ym(new Date());
+    const pend = db.rows('reimbursements').filter(r => r.status === 'pending');
+    if (!ms.length && !pend.length) return '';
+    const paid = ms.filter(m => duesAmount(m) > 0 && duesPaidFor(m, now) >= duesAmount(m)).length;
+    const arr = sum(ms, m => sum(duesArrears(m), x => x.left));
+    return `<div class="grid today two mt">
+      <a class="card today-mini" href="#/dues"><div class="caps">${t('Iuran bulan ini')}</div><div class="v num">${paid}/${ms.length}</div><p>${t('anggota sudah bayar')} · ${t('tunggakan {v}', { v: rpShort(arr) })}</p></a>
+      <a class="card today-mini" href="#/reimburse"><div class="caps">${t('Reimburse menunggu')}</div><div class="v num ${pend.length ? 'neg' : ''}">${pend.length}</div><p>${pend.length ? rp(sum(pend, r => r.amount)) : t('Tidak ada pengajuan baru.')}</p></a></div>`;
+  }
+  return '';
+}
+
+async function bepForm() {
+  const { openSheet, toast } = await import('../ui.js');
+  const b = db.book(), I = bepInfo(b);
+  const unf = (v) => Number(String(v).replace(/[^\d]/g, '')) || 0, fm = (v) => (v ? Number(v).toLocaleString('id-ID') : '');
+  openSheet({
+    title: t('Target harian & titik impas'),
+    body: `<form data-f><p class="note" style="margin-top:0">${t('Titik impas = biaya tetap bulanan ÷ margin kontribusi ({m}). Target harian otomatis = titik impas ÷ jumlah hari dalam bulan.', { m: pct(I.cmr) })}</p>
+      <label class="field"><span>${t('Biaya tetap per bulan')}</span><input class="input num" name="fixed" inputmode="numeric" value="${fm(I.manualFixed ? I.fixed : '')}" placeholder="${t('otomatis: {v}', { v: rp(I.fixedAuto) })}"></label>
+      <p class="note">${t('Otomatis dihitung dari rata-rata 3 bulan pengeluaran sewa, gaji, listrik, air, internet, dan sejenisnya.')}</p>
+      <label class="field"><span>${t('Target penjualan harian (opsional)')}</span><input class="input num" name="target" inputmode="numeric" value="${fm(I.manualTarget ? I.target : '')}" placeholder="${t('otomatis: {v}', { v: rp(Math.ceil(I.bepDay / 1000) * 1000) })}"></label>
+      <button class="btn primary block mt">${t('Simpan')}</button></form>`,
+    onMount: (el, close) => {
+      const f = el.querySelector('[data-f]');
+      f.querySelectorAll('.num').forEach(i => i.oninput = () => { i.value = fm(unf(i.value)); });
+      f.onsubmit = async (e) => { e.preventDefault(); await db.updateBook(b.id, { settings: { ...(db.book().settings || {}), fixed_costs: unf(f.elements.fixed.value) || null, daily_target: unf(f.elements.target.value) || null } }); toast(t('Tersimpan')); close(); };
+    },
+  });
+}

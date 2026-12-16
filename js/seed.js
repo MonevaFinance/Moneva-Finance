@@ -109,10 +109,25 @@ function seedBendahara(book) {
   const tx = []; let bkm = 0, bkk = 0;
   const add = (o) => tx.push({ id: uid(), book_id: B, source: 'manual', ref_no: o.type === 'income' ? `BKM-${String(++bkm).padStart(3, '0')}` : `BKK-${String(++bkk).padStart(3, '0')}`, ...o });
   add({ date: at(start, 10), type: 'income', amount: 5000000, wallet_id: rek.id, category: 'Kas Awal', channel: 'Kas Organisasi', division: 'Inti/BPH', note: 'Saldo kas organisasi periode lalu' });
-  const members = 60;
+  const FIRST = ['Rani', 'Bagas', 'Dinda', 'Fajar', 'Salsa', 'Rizky', 'Nabila', 'Yoga', 'Aulia', 'Dimas', 'Putri', 'Arif', 'Citra', 'Gilang', 'Intan', 'Kevin', 'Laras', 'Malik', 'Nadia', 'Oki', 'Puspa', 'Reza', 'Sekar', 'Taufik', 'Vina', 'Wahyu', 'Yasmin', 'Zaki', 'Bima', 'Elsa', 'Hana', 'Ilham', 'Jihan', 'Lutfi', 'Mega', 'Naufal', 'Raisa', 'Satria', 'Tiara', 'Umar'];
+  const LAST = ['Pratama', 'Putri', 'Saputra', 'Lestari', 'Wijaya', 'Rahmawati', 'Nugroho', 'Anggraini', 'Hidayat', 'Permata', 'Setiawan', 'Maharani'];
+  const sinceKey = ymd(start).slice(0, 7);
+  const memberRows = FIRST.map((n, i) => ({ id: uid(), book_id: B, name: `${n} ${LAST[(i * 7) % LAST.length]}`, phone: `08${r.int(11, 89)}${r.int(1000, 9999)}${r.int(1000, 9999)}`, dues: i < 5 ? 15000 : null, since: sinceKey, active: i !== 38, note: '' }));
+  const DUES = 25000;
+  const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  for (let m = 0; m < 7; m++) {
+    const d = addMonths(new Date(start.getFullYear(), start.getMonth(), 1), m); if (d > now) break;
+    const key = ymd(d).slice(0, 7);
+    memberRows.forEach((mem, i) => {
+      if (!mem.active) return;
+      const late = m >= 4 ? 0.22 + (i % 5) * 0.06 : 0.06; // bulan-bulan terakhir lebih banyak yang belum bayar
+      if (r() < late) return;
+      const pd = addDays(d, r.int(1, 12)); if (pd > now) return;
+      tx.push({ id: uid(), book_id: B, source: 'manual', date: at(pd, r.int(9, 20), r.int(0, 59)), type: 'income', amount: mem.dues || DUES, wallet_id: kas.id, category: 'Iuran Anggota', channel: 'Anggota', division: 'Dana Usaha', link: 'member:' + mem.id, period: key, customer: mem.name, note: `Iuran ${mem.name} · ${BULAN[d.getMonth()]} ${d.getFullYear()}` });
+    });
+  }
   for (let m = 0; m < 6; m++) {
     const d = addMonths(start, m);
-    add({ date: at(addDays(d, 3), 16), type: 'income', amount: members * 25000 - r.int(0, 8) * 25000, wallet_id: kas.id, category: 'Iuran Anggota', channel: 'Anggota', division: 'Dana Usaha', note: `Iuran bulan ke-${m + 1}` });
     if (r() < 0.8) add({ date: at(addDays(d, 12), 14), type: 'income', amount: r.round(r.int(800, 2200) * 1000, 50000), wallet_id: kas.id, category: 'Penjualan Merchandise', channel: 'Danus', division: 'Dana Usaha', note: 'Danus kaos & stiker' });
   }
   const sponsors = [['PT Bank Nusantara', 15000000], ['Kopi Senja Nusantara', 5000000], ['Toko Buku Pelita', 3000000], ['CV Media Kreatif', 4000000]];
@@ -137,16 +152,30 @@ function seedBendahara(book) {
   const bills = [
     { id: uid(), book_id: B, title: 'Pelunasan sewa aula', amount: 4500000, due_date: ymd(addDays(now, 9)), repeat: 'none', kind: 'bill', counterpart: 'Gedung Serbaguna', remind_days: 5, paid: [], wallet_id: rek.id },
     { id: uid(), book_id: B, title: 'Termin 2 sponsor Kopi Senja', amount: 2500000, due_date: ymd(addDays(now, 4)), repeat: 'none', kind: 'receivable', counterpart: 'Kopi Senja Nusantara', remind_days: 3, paid: [], wallet_id: rek.id },
-    { id: uid(), book_id: B, title: 'Iuran anggota bulanan', amount: 1500000, due_date: ymd(new Date(now.getFullYear(), now.getMonth(), 3)), repeat: 'monthly', kind: 'receivable', counterpart: 'Anggota', remind_days: 2, paid: [], wallet_id: kas.id },
   ];
   const yEnd = new Date(now.getFullYear(), 11, 31, 23).toISOString();
   const ledger = [
     { id: uid(), book_id: B, date: at(addDays(now, -5), 10), ref_no: 'JU-001', memo: 'Pengakuan piutang termin 2 sponsor Kopi Senja (belum diterima)', kind: 'umum', template: '', lines: [{ acc: 'std:piutang', debit: 2500000, credit: 0 }, { acc: 'r:Sponsor', debit: 0, credit: 2500000 }] },
     { id: uid(), book_id: B, date: yEnd, ref_no: 'AJP-001', memo: 'Tagihan konsumsi rapat evaluasi yang belum dibayar', kind: 'penyesuaian', template: 'bmhd', lines: [{ acc: 'e:Konsumsi', debit: 850000, credit: 0 }, { acc: 'std:bmhd', debit: 0, credit: 850000 }] },
   ];
+  const reimbursements = [
+    ['Dinda Lestari', 185000, 'Beli lakban, gunting & kabel ties untuk dekorasi', 'Perlengkapan', 'pending', 2],
+    ['Gilang Hidayat', 96000, 'Bensin antar sound system ke venue', 'Perlengkapan', 'pending', 1],
+    ['Laras Permata', 240000, 'Cetak 120 lembar sertifikat panitia', 'Kesekretariatan', 'pending', 0],
+    ['Yoga Wijaya', 450000, 'Konsumsi rapat koordinasi H-7', 'Konsumsi', 'approved', 9],
+    ['Citra Anggraini', 120000, 'Ongkos ojek jemput pembicara', 'Acara', 'approved', 14],
+    ['Kevin Setiawan', 300000, 'Beli hadiah lomba (nota hilang)', 'Acara', 'rejected', 6],
+  ].map(([name, amount, note, division, status, ago]) => ({ id: uid(), book_id: B, date: at(addDays(now, -ago), 15), name, phone: `08${r.int(11, 89)}${r.int(10000000, 99999999)}`, amount, note, division, photo: null, status, review_note: status === 'rejected' ? 'Mohon lampirkan nota pembelian, ya.' : '', category: null, tx_id: null }));
+  for (const rb of reimbursements.filter(x => x.status === 'approved')) {
+    const cat = rb.division === 'Konsumsi' ? 'Konsumsi' : 'Transportasi';
+    const t = { id: uid(), book_id: B, date: at(addDays(new Date(rb.date), 1), 11), type: 'expense', amount: rb.amount, wallet_id: kas.id, category: cat, division: rb.division, method: 'Tunai', source: 'reimburse', link: 'reimb:' + rb.id, customer: rb.name, note: `Reimburse ${rb.name} · ${rb.note}` };
+    tx.push(t); rb.tx_id = t.id; rb.category = cat;
+  }
+  tx.sort((a, b) => new Date(a.date) - new Date(b.date));
+  { let ki2 = 0, ko2 = 0; for (const x of tx) x.ref_no = x.type === 'income' ? `BKM-${String(++ki2).padStart(3, '0')}` : `BKK-${String(++ko2).padStart(3, '0')}`; }
   return {
-    wallets, budgets, transactions: tx, bills, ledger,
-    settings: { org_name: 'Himpunan Mahasiswa Seni & Budaya', event: 'Festival Budaya Nusantara 2026', period: `${ymd(start)} – ${ymd(addDays(now, 14))}`, ketua: 'Raka Pratama', bendahara: 'Alya Putri', sekretaris: 'Nadia Salsabila', place: 'Yogyakarta' },
+    wallets, budgets, transactions: tx, bills, ledger, members: memberRows, reimbursements,
+    settings: { dues_amount: DUES, dues_start: sinceKey, dues_wallet: kas.id, org_name: 'Himpunan Mahasiswa Seni & Budaya', event: 'Festival Budaya Nusantara 2026', period: `${ymd(start)} – ${ymd(addDays(now, 14))}`, ketua: 'Raka Pratama', bendahara: 'Alya Putri', sekretaris: 'Nadia Salsabila', place: 'Yogyakarta' },
   };
 }
 
@@ -216,9 +245,9 @@ function seedUmkm(book) {
         const p = r.wpick(products, pop);
         const ex = items.find(i => i.name === p.name);
         const q = sector === 'jasa' && p.category === 'Cuci & Setrika' ? r.int(2, 7) : 1;
-        if (ex) ex.qty += q; else items.push({ name: p.name, category: p.category, qty: q, price: p.price, cost: p.cost });
+        if (ex) ex.qty += q; else items.push({ pid: p.id, name: p.name, category: p.category, qty: q, price: p.price, cost: p.cost });
       }
-      if (sector === 'fnb' && r() < 0.75 && !items.find(i => i.name === 'Nasi Putih')) items.push({ name: 'Nasi Putih', category: 'Nasi', qty: r.int(1, 3), price: 6000, cost: 2000 });
+      if (sector === 'fnb' && r() < 0.75 && !items.find(i => i.name === 'Nasi Putih')) items.push({ pid: products.find(p => p.name === 'Nasi Putih')?.id, name: 'Nasi Putih', category: 'Nasi', qty: r.int(1, 3), price: 6000, cost: 2000 });
       const amount = items.reduce((a, i) => a + i.qty * i.price, 0);
       const wallet = method === 'Tunai' ? laci.id : method === 'Transfer Bank' ? rek.id : qris.id;
       add({ date: at(d, hr, r.int(0, 59)), type: 'income', amount, wallet_id: wallet, category: 'Penjualan', items, channel, method, division: sess, customer: sector === 'jasa' ? (r() < 0.55 ? r.pick(customers) : r() < 0.7 ? `Pelanggan ${r.int(100, 999)}` : '') : r() < 0.15 ? r.pick(customers) : '', source: 'pos' });
@@ -243,7 +272,41 @@ function seedUmkm(book) {
     if (pk <= now && sector !== 'jasa') add({ date: at(pk, 9), type: 'expense', amount: r.round(ms.rev * 0.015, 1000), wallet_id: laci.id, category: 'Kemasan', source: 'manual', note: 'Kemasan & kantong' });
     if (pk <= now && sector === 'retail') add({ date: at(pk, 16), type: 'expense', amount: r.round(ms.rev * 0.012, 1000), wallet_id: rek.id, category: 'Retur & Refund', source: 'manual', note: 'Retur ukuran tidak pas' });
   }
-  settleWallets(tx, wallets, { sweepFrom: [qris.id], to: rek.id, B });
+  // kasbon: sebagian penjualan pelanggan langganan dibayar belakangan
+  const recv = { id: uid(), book_id: B, name: 'Piutang Kasbon', kind: 'receivable', opening: 0, color: '#F2643D', archived: false };
+  wallets.push(recv);
+  const credits = [];
+  const kasbonNames = ['Bu Rina', 'Pak Budi', 'Mbak Sari', 'Pak Joko', 'Bu Wati', 'Teh Lia', 'Pak Herman', 'Bu Ani'];
+  const cands = tx.filter(x => x.type === 'income' && new Date(x.date) > addDays(now, -75) && x.amount >= (sector === 'fnb' ? 40000 : 90000));
+  for (let i = 0; i < 9 && cands.length; i++) {
+    const x = cands.splice(r.int(0, cands.length - 1), 1)[0];
+    const name = kasbonNames[i % kasbonNames.length];
+    const amount = sector === 'fnb' ? x.amount * r.int(3, 6) : x.amount;
+    if (sector === 'fnb') x.items.forEach(it => { it.qty *= amount / x.amount; });
+    Object.assign(x, { amount, wallet_id: recv.id, method: 'Kasbon', customer: name, channel: x.channel });
+    const due = addDays(new Date(x.date), r.int(7, 21));
+    const c = { id: uid(), book_id: B, date: x.date, customer: name, phone: `08${r.int(11, 89)}${r.int(10000000, 99999999)}`, amount, due_date: ymd(due), note: x.items.map(it => `${it.qty}× ${it.name}`).join(', ').slice(0, 80), tx_id: x.id, status: 'open' };
+    const mode = i % 3; // 0 lunas, 1 dicicil, 2 belum
+    if (mode === 0 || (mode === 1 && due < now)) {
+      const part = mode === 0 ? amount : r.round(amount * 0.5, 1000);
+      const pd = new Date(Math.min(now.getTime() - 3600e3, addDays(new Date(x.date), r.int(3, 12)).getTime()));
+      tx.push({ id: uid(), book_id: B, date: pd.toISOString(), type: 'transfer', amount: part, wallet_id: recv.id, to_wallet_id: r() < 0.5 ? laci.id : qris.id, category: 'Transfer', source: 'manual', link: 'credit:' + c.id, customer: name, note: `Pelunasan kasbon ${name}` });
+      if (mode === 0) c.status = 'paid';
+    }
+    credits.push(c);
+  }
+  settleWallets(tx, wallets.filter(w => w.kind !== 'receivable'), { sweepFrom: [qris.id], to: rek.id, B });
+  // stok: barang fisik dipantau; sebagian sengaja menipis supaya peringatan safety stock terlihat
+  const since30 = addDays(now, -30), sold = {};
+  for (const x of tx) if (x.type === 'income' && x.items && new Date(x.date) > since30) for (const it of x.items) sold[it.pid] = (sold[it.pid] || 0) + it.qty;
+  products.forEach((p, i) => {
+    const track = sector === 'retail' || (sector === 'fnb' && ['Minuman', 'Camilan & Penutup'].includes(p.category));
+    if (!track) { Object.assign(p, { track_stock: false, stock: 0, min_stock: 0, unit: sector === 'fnb' ? 'porsi' : 'pcs' }); return; }
+    const daily = (sold[p.id] || 0) / 30;
+    const min = Math.max(2, Math.ceil(daily * 4));
+    const stock = i % 4 === 1 ? Math.max(0, Math.floor(min * 0.6)) : i % 7 === 3 ? 0 : Math.ceil(min * (2 + r() * 3));
+    Object.assign(p, { track_stock: true, stock, min_stock: min, unit: sector === 'fnb' ? (p.category === 'Minuman' ? 'gelas' : 'porsi') : 'pcs' });
+  });
   const nm = (n) => ymd(new Date(now.getFullYear(), now.getMonth(), n));
   const bills = [
     { id: uid(), book_id: B, title: fixed[1][0], amount: fixed[1][1], due_date: nm(5), repeat: 'monthly', kind: 'bill', counterpart: 'Pemilik tempat', remind_days: 5, paid: [], wallet_id: rek.id },
@@ -260,5 +323,6 @@ function seedUmkm(book) {
     { id: uid(), book_id: B, date: at(bought, 10), ref_no: 'JU-001', memo: `Pembelian ${eq[0].toLowerCase()} secara kredit`, kind: 'umum', template: '', lines: [{ acc: 'std:peralatan', debit: eq[1], credit: 0 }, { acc: 'std:utang', debit: 0, credit: eq[1] }] },
     { id: uid(), book_id: B, date: new Date(now.getFullYear(), 11, 31, 23).toISOString(), ref_no: 'AJP-001', memo: 'Penyusutan peralatan', kind: 'penyesuaian', template: 'penyusutan', lines: [{ acc: 'std:bpenyusutan', debit: dep, credit: 0 }, { acc: 'std:akum', debit: 0, credit: dep }] },
   ];
-  return { wallets, products, transactions: tx, bills, ledger, settings: { owner: '', city: '' } };
+  const biz = { fnb: ['Jl. Kaliurang Km 5 No. 12, Yogyakarta', 'Terima kasih sudah makan di sini. Sampai jumpa lagi! 🍛'], retail: ['Jl. Malioboro No. 88, Yogyakarta', 'Barang yang sudah dibeli dapat ditukar 3 hari dengan nota ini.'], jasa: ['Jl. Gejayan No. 21, Sleman', 'Terima kasih! Cucian diambil maksimal 30 hari.'] }[sector];
+  return { wallets, products, transactions: tx, bills, ledger, credits, settings: { owner: '', city: '', address: biz[0], biz_phone: '0812' + r.int(1000, 9999) + r.int(1000, 9999), receipt_footer: biz[1], tax_entity: 'op' } };
 }

@@ -17,6 +17,7 @@ export function openQuick() {
     ['scan', 'camera', 'var(--c3)', t('Scan struk'), t('Foto struk, AI isi otomatis')],
     ['voice', 'mic', 'var(--c2)', t('Perintah suara'), t('"Beli kopi 25 ribu pakai GoPay"')],
     ['split', 'split', 'var(--c4)', t('Split bill'), t('Bagi tagihan patungan')],
+    ['import', 'file', 'var(--c6)', t('Import mutasi'), t('CSV/PDF mutasi bank & e-wallet')],
   ];
   if (b.mode === 'umkm') opts.splice(1, 0, ['pos', 'cart', 'var(--c5)', t('Kasir cepat'), t('Catat penjualan per {p}', { p: t((UMKM[b.sector] || UMKM.fnb).productLabel).toLowerCase() })]);
   openSheet({
@@ -31,6 +32,7 @@ export function openQuick() {
       else if (q === 'voice') openVoice();
       else if (q === 'split') (await import('./split.js')).openSplit();
       else if (q === 'pos') { location.hash = '#/products'; }
+      else if (q === 'import') (await import('./import.js')).openImport();
     }),
   });
 }
@@ -46,7 +48,7 @@ export function openTxForm(init = {}, { onSaved } = {}) {
   const b = db.book();
   const editing = !!init.id && db.byId('transactions', init.id);
   const tx = { type: 'expense', date: new Date().toISOString(), items: [], ...init };
-  const wallets = db.rows('wallets').filter(w => !w.archived || w.id === tx.wallet_id);
+  const wallets = db.rows('wallets').filter(w => (!w.archived && w.kind !== 'receivable') || w.id === tx.wallet_id || w.id === tx.to_wallet_id);
   const custom = db.rows('categories');
   let cats = categoriesFor(b, custom);
   const S = UMKM[b.sector] || UMKM.fnb;
@@ -82,7 +84,7 @@ export function openTxForm(init = {}, { onSaved } = {}) {
       : `<label class="field"><span>${t('Tanggal & jam')}</span><input class="input" type="datetime-local" name="date" value="${toLocalInput(tx.date)}"></label>`}
     <label class="field"><span>${t('Catatan')}</span><input class="input" name="note" value="${esc(tx.note || '')}" placeholder="${t('mis. makan siang bareng tim')}"></label>
     ${tx.type !== 'transfer' ? `<details ${items.length ? 'open' : ''} class="mb"><summary style="cursor:pointer;font-weight:700;font-size:13px">${t('Rincian item')} (${items.length})</summary><div data-items class="mt"></div></details>` : ''}
-    <div class="row mt">${editing ? `<button type="button" class="btn danger" data-del>${icon('trash', 16)}</button>` : ''}
+    <div class="row mt">${editing ? `<button type="button" class="btn danger" data-del>${icon('trash', 16)}</button>` : ''}${editing && b.mode === 'umkm' && tx.type === 'income' ? `<button type="button" class="btn" data-nota>${icon('receipt', 16)} ${t('Nota')}</button>` : ''}
       ${!editing && tx.type === 'expense' && items.length > 1 ? `<button type="button" class="btn" data-tosplit>${icon('split', 16)} ${t('Split bill')}</button>` : ''}
       <button class="btn primary grow" type="submit">${icon('check', 18)} ${editing ? t('Simpan perubahan') : t('Simpan')}</button></div>
   </form>`;
@@ -135,8 +137,19 @@ export function openTxForm(init = {}, { onSaved } = {}) {
         if (box) renderItems();
         const rimg = el.querySelector('[data-rcpt]');
         if (rimg && rimg.dataset.rcpt.startsWith('sb:')) db.receiptUrl(rimg.dataset.rcpt).then(u => { if (u) rimg.src = u; });
+        el.querySelector('[data-nota]')?.addEventListener('click', async () => {
+          const orig = db.byId('transactions', tx.id); if (!orig) return;
+          const cr = db.rows('credits').find(c => c.tx_id === orig.id);
+          const { creditPaid } = await import('../biz.js');
+          (await import('../nota.js')).openNota(orig, { credit: cr ? { ...cr, paid: creditPaid(cr) } : null, phone: cr?.phone || '' });
+        });
         el.querySelector('[data-del]')?.addEventListener('click', async () => {
-          if (await confirmDialog(t('Hapus transaksi ini?'), { ok: t('Hapus'), danger: true })) { await db.remove('transactions', tx.id).catch(() => {}); toast(t('Transaksi dihapus')); close(); }
+          if (await confirmDialog(t('Hapus transaksi ini?'), { ok: t('Hapus'), danger: true })) {
+            const orig = db.byId('transactions', tx.id);
+            if (orig?.source === 'pos' && orig.items?.length) { const { applyStock } = await import('../biz.js'); await applyStock(orig.items, +1); }
+            const cr = db.rows('credits').find(c => c.tx_id === tx.id); if (cr) await db.remove('credits', cr.id);
+            await db.remove('transactions', tx.id).catch(() => {}); toast(t('Transaksi dihapus')); close();
+          }
         });
         el.querySelector('[data-tosplit]')?.addEventListener('click', async () => { close(); (await import('./split.js')).openSplit({ items, title: f.elements.merchant?.value || '', tax: init.tax, service: init.service }); });
         f.onsubmit = async (e) => {
@@ -174,17 +187,18 @@ export function openTxForm(init = {}, { onSaved } = {}) {
 }
 
 // ---------------- Scan struk ----------------
-export function openScan({ forSplit = false } = {}) {
+export function openScan({ forSplit = false, file: initialFile = null } = {}) {
   const b = db.book();
   openSheet({
     title: forSplit ? t('Scan struk untuk split bill') : t('Scan struk'),
     body: `<label class="dropzone">${art('receipt', 70)}<b style="display:block;margin-top:8px">${t('Ambil foto atau pilih gambar struk')}</b><span class="note">${t('Pastikan struk rata, terang, dan seluruh angka terlihat.')}</span>
       <input type="file" accept="image/*" capture="environment" hidden data-file></label>
-      <div data-state></div>`,
+      <div data-state></div>${initialFile ? `<button class="btn sm ghost mt" data-asimport>${t('Ini mutasi bank/e-wallet? Import sebagai mutasi')}</button>` : ''}`,
     onMount: (el, close) => {
       const state = el.querySelector('[data-state]');
-      el.querySelector('[data-file]').onchange = async (e) => {
-        const file = e.target.files[0]; if (!file) return;
+      el.querySelector('[data-asimport]')?.addEventListener('click', async () => { close(); (await import('./import.js')).openImport(initialFile); });
+      const handle = async (file) => {
+        if (!file) return;
         el.querySelector('.dropzone').style.display = 'none';
         const img = await compressImage(file);
         state.innerHTML = `<img class="receipt-prev" src="${img.dataUrl}" alt=""><div class="loading"><span class="spinner"></span> ${t('AI sedang membaca struk…')}</div>`;
@@ -223,6 +237,8 @@ export function openScan({ forSplit = false } = {}) {
           state.querySelector('[data-go]').onclick = go;
         }
       };
+      el.querySelector('[data-file]').onchange = (e) => handle(e.target.files[0]);
+      if (initialFile) handle(initialFile);
     },
   });
 }
@@ -232,7 +248,7 @@ const parseDate = (s) => { if (!s) return new Date().toISOString(); const d = ne
 export function openVoice() {
   const b = db.book();
   const cats = categoriesFor(b, db.rows('categories'));
-  const wallets = db.rows('wallets').filter(w => !w.archived);
+  const wallets = db.cashWallets();
   const ctx = () => ({ now: new Date().toString(), mode: b.mode, sector: b.sector, expense: cats.expense.map(c => c.name), income: cats.income.map(c => c.name), wallets: wallets.map(w => w.name), catalog: b.mode === 'umkm' ? db.rows('products').map(p => ({ name: p.name, price: p.price })) : [] });
   const canSpeech = speechSupported(), canAI = aiAvailable();
   let rec = null, recorder = null, text = '', results = [];

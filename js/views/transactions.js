@@ -28,7 +28,7 @@ export function render() {
   for (const x of shown) (groups[x.date.slice(0, 10)] ||= []).push(x);
   const wname = (id) => db.byId('wallets', id)?.name || '';
   const splits = db.rows('splits').sort((a, c) => toDate(c.date) - toDate(a.date)).slice(0, 5);
-  return `<div class="page-h"><h1>${t('Transaksi')}</h1><div class="r"><button class="btn primary" data-act="add">${icon('plus', 18)} ${t('Catat')}</button></div></div>
+  return `<div class="page-h"><h1>${t('Transaksi')}</h1><div class="r"><button class="btn" data-import>${icon('file', 17)} ${t('Import mutasi')}</button><button class="btn primary" data-act="add">${icon('plus', 18)} ${t('Catat')}</button></div></div>
   <div class="card mb">
     <div class="row wrap">
       <label class="grow" style="position:relative;min-width:200px"><span style="position:absolute;left:12px;top:11px;color:var(--muted)">${icon('search', 18)}</span><input class="input" style="padding-left:38px" data-q value="${esc(F.q)}" placeholder="${t('Cari catatan, toko, kategori, item…')}"></label>
@@ -53,6 +53,7 @@ export function render() {
 
 export function mount(el) {
   const rer = async () => { const { mountCharts } = await import('../charts.js'); el.innerHTML = render(); mountCharts(el); mount(el); };
+  el.querySelector('[data-import]')?.addEventListener('click', async () => (await import('./import.js')).openImport());
   const q = el.querySelector('[data-q]');
   let tm; q.oninput = () => { clearTimeout(tm); tm = setTimeout(() => { F.q = q.value; F.limit = 150; rer().then(() => { const n = el.querySelector('[data-q]'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }); }, 250); };
   el.querySelector('[data-month]').onchange = (e) => { F.month = e.target.value; F.limit = 150; rer(); };

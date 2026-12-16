@@ -14,7 +14,7 @@ const unfmt = (s) => Number(String(s).replace(/[^\d-]/g, '')) || 0;
 
 export function render() {
   const b = db.book();
-  const ws = db.rows('wallets').filter(w => !w.archived);
+  const ws = db.cashWallets();
   const total = sum(ws, w => walletBalance(w));
   const month = ym(new Date());
   const pockets = db.rows('pockets').filter(p => !p.archived);

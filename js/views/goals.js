@@ -61,7 +61,7 @@ export function mount(el) {
 }
 
 function move(g, dir) {
-  const ws = db.rows('wallets').filter(w => !w.archived);
+  const ws = db.cashWallets();
   const before = goalSaved(g) / (g.target || 1);
   openSheet({
     title: dir === 'in' ? t('Setor ke {g}', { g: g.name }) : t('Tarik dari {g}', { g: g.name }),

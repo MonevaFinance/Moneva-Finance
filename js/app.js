@@ -8,6 +8,7 @@ import { toast, openSheet } from './ui.js';
 import { esc, fmtDate, rp } from './util.js';
 import { upcomingBills, impulseWarnings } from './analytics.js';
 import { MODES, UMKM } from './personas.js';
+import { lowStock, openCredits, creditDue, creditLeft, stockOf } from './biz.js';
 
 // ---------- tema ----------
 export function getTheme() { return document.documentElement.dataset.theme || 'light'; }
@@ -31,6 +32,9 @@ const ROUTES = {
   products: () => import('./views/products.js'),
   budget: () => import('./views/budget.js'),
   accounting: () => import('./views/accounting.js'),
+  dues: () => import('./views/dues.js'),
+  reimburse: () => import('./views/reimburse.js'),
+  credits: () => import('./views/credits.js'),
   assistant: () => import('./views/assistant.js'),
   settings: () => import('./views/settings.js'),
 };
@@ -43,8 +47,8 @@ export function navItems(book) {
     ['wallets', 'wallet', m === 'personal' ? t('Dompet & Pos') : t('Kas & Rekening')],
   ];
   if (m === 'personal') items.push(['journal', 'journal', t('Jurnal Mindful')], ['goals', 'target', t('Target Tabungan')]);
-  if (m === 'umkm') items.push(['products', 'box', t((UMKM[book.sector] || UMKM.fnb).productLabel)]);
-  if (m === 'bendahara') items.push(['budget', 'scale', t('Anggaran (RAB)')]);
+  if (m === 'umkm') items.push(['products', 'box', t((UMKM[book.sector] || UMKM.fnb).productLabel)], ['credits', 'people', t('Kasbon')]);
+  if (m === 'bendahara') items.push(['budget', 'scale', t('Anggaran (RAB)')], ['dues', 'coins', t('Iuran Kas')], ['reimburse', 'receipt', t('Reimburse')]);
   if (m === 'bendahara' || m === 'umkm') items.push(['accounting', 'book', t('Akuntansi')]);
   items.push(['calendar', 'calendar', t('Kalender')], ['reports', 'file', t('Laporan & Excel')], ['assistant', 'spark', t('Mobi · Asisten AI')], ['settings', 'settings', t('Pengaturan')]);
   return items;
@@ -60,6 +64,7 @@ async function render() {
   if (!db.state.ready) return;
   const b = db.book();
   if (!b) { (await import('./views/onboarding.js')).show(root); return; }
+  if (/[?&](shared|import)=1/.test(location.hash)) showCoverNext = false;
   if (showCoverNext && sessionStorage.getItem('moneva.cover') !== '0') {
     showCoverNext = false; (await import('./views/cover.js')).show();
   }
@@ -74,6 +79,7 @@ async function render() {
     main.innerHTML = mod.render();
     mountCharts(main);
     mod.mount?.(main);
+    handleIntent();
   } catch (e) {
     console.error(e);
     main.innerHTML = `<div class="card"><b>${t('Terjadi kesalahan saat memuat halaman.')}</b><p class="muted">${esc(e.message)}</p></div>`;
@@ -81,11 +87,36 @@ async function render() {
 }
 export const rerender = () => render();
 
+// file yang dibagikan ke Moneva (Web Share Target) atau pintasan "Import mutasi"
+async function handleIntent() {
+  const h = location.hash;
+  if (!/[?&](shared|import)=1/.test(h)) return;
+  history.replaceState(null, '', location.pathname + location.search + '#/' + route());
+  if (/import=1/.test(h)) { (await import('./views/import.js')).openImport(); return; }
+  try {
+    const c = await caches.open('moneva-share'); const res = await c.match('shared-file'); if (!res) return;
+    await c.delete('shared-file');
+    const blob = await res.blob();
+    const file = new File([blob], decodeURIComponent(res.headers.get('x-name') || 'file'), { type: res.headers.get('content-type') || blob.type });
+    if (file.type.startsWith('image/') && !/mutasi|statement|riwayat|history/i.test(file.name)) (await import('./views/input.js')).openScan({ file });
+    else (await import('./views/import.js')).openImport(file);
+  } catch (e) { console.warn('Berkas yang dibagikan tidak bisa dibuka', e); }
+}
+
+// angka penanda di menu: stok menipis, kasbon jatuh tempo, reimburse menunggu
+function navBadges(b) {
+  const o = {};
+  if (b.mode === 'umkm') { o.products = lowStock().length; o.credits = openCredits().filter(c => ['overdue', 'soon'].includes(creditDue(c))).length; }
+  if (b.mode === 'bendahara') o.reimburse = db.rows('reimbursements').filter(r => r.status === 'pending').length;
+  return o;
+}
+
 function shell(b, r) {
   const items = navItems(b);
   const warns = b.mode === 'personal' ? impulseWarnings().length : 0;
   const due = upcomingBills(7).filter(x => x.days <= (x.bill.remind_days ?? 3)).length;
-  const bell = warns + due;
+  const badges = navBadges(b);
+  const bell = warns + due + (badges.products || 0) + (badges.credits || 0) + (badges.reimburse || 0);
   const th = getTheme(), lang = getLang();
   const sector = b.mode === 'umkm' ? ' · ' + t((UMKM[b.sector] || UMKM.fnb).label) : '';
   const mobileNav = [
@@ -97,7 +128,7 @@ function shell(b, r) {
     <aside class="side" aria-label="${t('Navigasi')}">
       <a class="brand" href="#/dashboard">${logoMark(34)}<span class="name">Mone<i>va</i></span></a>
       <button class="btn primary add-btn" data-act="add">${icon('plus', 18)} ${t('Catat transaksi')}</button>
-      ${items.map(([k, ic, label]) => `<a class="navlink ${k === r ? 'on' : ''}" href="#/${k}">${icon(ic, 19)}<span>${esc(label)}</span>${k === 'assistant' && warns ? `<span class="badge red">${warns}</span>` : ''}</a>`).join('')}
+      ${items.map(([k, ic, label]) => `<a class="navlink ${k === r ? 'on' : ''}" href="#/${k}">${icon(ic, 19)}<span>${esc(label)}</span>${k === 'assistant' && warns ? `<span class="badge red">${warns}</span>` : badges[k] ? `<span class="badge red">${badges[k]}</span>` : ''}</a>`).join('')}
       <div class="foot">
         <div class="caps" style="margin:0 10px 6px">${db.state.mode === 'cloud' ? t('Tersinkron') : t('Mode lokal')}</div>
         <div class="note" style="margin:0 10px">${db.state.mode === 'cloud' ? esc(db.state.user?.email || '') : t('Data tersimpan di perangkat ini')}</div>
@@ -172,6 +203,21 @@ export function openBooks() {
   });
 }
 
+function extraAlerts(b) {
+  let h = '';
+  if (b.mode === 'umkm') {
+    const low = lowStock();
+    if (low.length) h += `<a class="alert" href="#/products" data-go style="text-decoration:none;color:inherit">${icon('box', 20)}<div><b>${t('{n} barang perlu restock', { n: low.length })}</b><p>${esc(low.slice(0, 5).map(p => `${p.name} (${stockOf(p)})`).join(', '))}</p></div></a>`;
+    const cr = openCredits().filter(c => ['overdue', 'soon'].includes(creditDue(c)));
+    if (cr.length) h += `<a class="alert" href="#/credits" data-go style="text-decoration:none;color:inherit">${icon('people', 20)}<div><b>${t('{n} kasbon jatuh tempo', { n: cr.length })}</b><p>${esc(cr.slice(0, 4).map(c => `${c.customer} ${rp(creditLeft(c))}`).join(', '))}</p></div></a>`;
+  }
+  if (b.mode === 'bendahara') {
+    const n = db.rows('reimbursements').filter(r => r.status === 'pending').length;
+    if (n) h += `<a class="alert info" href="#/reimburse" data-go style="text-decoration:none;color:inherit">${icon('receipt', 20)}<div><b>${t('{n} pengajuan reimburse menunggu', { n })}</b><p>${t('Periksa nota lalu setujui atau tolak.')}</p></div></a>`;
+  }
+  return h;
+}
+
 function openNotifications() {
   const b = db.book();
   const bills = upcomingBills(14);
@@ -182,6 +228,7 @@ function openNotifications() {
     title: t('Notifikasi'),
     body: `${perm === 'default' ? `<div class="alert info">${icon('bell', 20)}<div><b>${t('Aktifkan pengingat')}</b><p>${t('Izinkan notifikasi agar Moneva bisa mengingatkan jatuh tempo tagihan dan target tabungan.')}</p><button class="btn sm primary mt" data-perm>${t('Izinkan notifikasi')}</button></div></div>` : ''}
       ${warns.map(w => `<div class="alert">${icon('alert', 20)}<div><b>${esc(w.title)}</b><p>${esc(w.text)}</p></div></div>`).join('')}
+      ${extraAlerts(b)}
       <div class="caps" style="margin:14px 0 4px">${t('Jatuh tempo 14 hari ke depan')}</div>
       ${bills.length ? `<div class="list">${bills.map(x => `<a class="li click" href="#/calendar" data-go style="text-decoration:none;color:inherit"><span class="av" style="background:${x.days < 0 ? 'var(--danger)' : x.days <= 3 ? 'var(--terra)' : 'var(--c2)'}">${icon('calendar', 18)}</span><span class="mid"><b>${esc(x.bill.title)}</b><small>${kindLbl[x.bill.kind] || ''} · ${fmtDate(x.date)} · ${x.days < 0 ? t('terlambat {n} hari', { n: -x.days }) : x.days === 0 ? t('hari ini') : t('{n} hari lagi', { n: x.days })}</small></span><span class="amt num">${rp(x.bill.amount)}</span></a>`).join('')}</div>` : `<p class="muted">${t('Tidak ada tagihan dalam waktu dekat.')}</p>`}`,
     onMount: (el, close) => {
@@ -208,6 +255,10 @@ export function checkReminders() {
   const today = new Date().toISOString().slice(0, 10);
   for (const x of upcomingBills(7)) {
     if (x.days <= (x.bill.remind_days ?? 3)) notify(`${x.bill.title} · ${rp(x.bill.amount)}`, x.days < 0 ? t('Sudah lewat jatuh tempo {n} hari.', { n: -x.days }) : x.days === 0 ? t('Jatuh tempo hari ini.') : t('Jatuh tempo {n} hari lagi ({d}).', { n: x.days, d: fmtDate(x.date) }), `bill-${x.bill.id}-${today}`);
+  }
+  if (b.mode === 'umkm') {
+    for (const p of lowStock()) notify(t('Stok {p} menipis', { p: p.name }), t('Sisa {n}. Saatnya restock sebelum habis.', { n: stockOf(p) }), `stock-${p.id}-${today}`);
+    for (const c of openCredits().filter(c => creditDue(c) === 'overdue')) notify(t('Kasbon {n} lewat jatuh tempo', { n: c.customer }), rp(creditLeft(c)), `credit-${c.id}-${today}`);
   }
   if (b.mode === 'personal') {
     for (const w of impulseWarnings()) notify('Moneva · ' + w.title, w.text, `warn-${w.id}`);

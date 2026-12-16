@@ -6,6 +6,7 @@ import { Workbook, absRange, ref, col } from './xlsx.js';
 import { txs, isSale, cogsOf, walletBalance, goalSaved, pocketSpent, rank } from './analytics.js';
 import { kindOf, UMKM } from './personas.js';
 import { accountingSheets } from './export-acc.js';
+import { extraSheets } from './export-extra.js';
 import { mLong, mName, sum, toDate, ym, fmtDate } from './util.js';
 
 const P = { plum: '6E2A64', plum2: '8A3A7C', gold: 'B8933A', goldSoft: 'F3E6C6', terra: 'BA603E', sage: '7FA35B', cream: 'FBF5F0', paper: 'FFFCF8', line: 'EADBCF', ink: '2A1824', muted: '8C7884', lav: '8C8FD0', pink: 'D48FC3' };
@@ -130,7 +131,7 @@ export async function buildWorkbook(year) {
     kpiCard(summary, 4, 2, t('Pengeluaran'), E, S.kVal, t('termasuk setoran tabungan'), totOut);
     kpiCard(summary, 4, 4, t('Ditabung'), null, S.kVal, t('setoran ke target'), `SUMIFS(${rng('H')},${rng('D')},"${savCat}")-SUMIFS(${rng('G')},${rng('D')},"${savCat}")`);
     kpiCard(summary, 4, 6, t('Rasio menabung'), null, S.kValPct, t('ditabung ÷ pemasukan'), `IFERROR(E6/A6,0)`);
-    kpiCard(summary, 4, 8, t('Saldo dompet kini'), sum(db.rows('wallets').filter(w => !w.archived), w => walletBalance(w)), S.kVal, t('semua dompet'));
+    kpiCard(summary, 4, 8, t('Saldo dompet kini'), sum(db.cashWallets(), w => walletBalance(w)), S.kVal, t('semua dompet'));
     // Kebutuhan vs keinginan
     const kv = mt + 3;
     summary.set(kv - 1, 0, t('Kebutuhan vs Keinginan'), S.section).fill(kv - 1, 1, kv - 1, 3, S.section);
@@ -272,6 +273,7 @@ export async function buildWorkbook(year) {
     chans.forEach((c, i) => { const R = chRow + 2 + i; summary.set(chRow + 1 + i, 0, c.label, z('cell', i)).set(chRow + 1 + i, 1, c.value, z('money', i), `SUMIFS(${rng('G')},${T}!$J$${R0 + 1}:$J$${last},A${R})`).set(chRow + 1 + i, 2, null, z('pct', i), `IFERROR(B${R}/SUM($B$${chRow + 2}:$B$${chRow + 1 + chans.length}),0)`); });
     if (chans.length) summary.chart({ type: 'doughnut', title: t('Cara Pelanggan Membeli'), cats: absRange(N.sum, chRow + 1, 0, chRow + chans.length, 0), series: [{ name: t('Penjualan'), ref: absRange(N.sum, chRow + 1, 1, chRow + chans.length, 1), color: P.plum }], colors: [P.plum, P.gold, P.terra, P.sage, P.lav, P.pink], from: [4, chRow - 1], to: [10, chRow + 14] });
   }
+  extraSheets(wb, year, b, { S, P, band, header, z });
   if (b.mode === 'bendahara' || b.mode === 'umkm') accountingSheets(wb, year, b, { S, P, band, header, z });
   // pindahkan Ringkasan ke depan (sudah pertama)
   return { wb, filename: `Moneva_${b.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '_')}_${year}.xlsx` };

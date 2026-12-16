@@ -27,7 +27,7 @@ export function chartOfAccounts(book = db.book()) {
   const fmt = accFormat(book), umkm = book.mode === 'umkm';
   const out = [];
   const add = (key, code, name, type, extra = {}) => out.push({ key, code, name, type, normal: TYPES[type].normal, ...extra });
-  db.rows('wallets').forEach((w, i) => add('w:' + w.id, `1-1${String(i + 1).padStart(2, '0')}`, w.name, 'asset', { cash: true, auto: true, archived: w.archived }));
+  db.rows('wallets').forEach((w, i) => add('w:' + w.id, w.kind === 'receivable' ? '1-209' : `1-1${String(i + 1).padStart(2, '0')}`, w.name, 'asset', { cash: w.kind !== 'receivable', auto: true, archived: w.archived }));
   add('std:piutang', '1-201', umkm ? 'Piutang Usaha' : 'Piutang', 'asset', { std: true });
   add('std:perlengkapan', '1-301', 'Perlengkapan', 'asset', { std: true });
   if (umkm) add('std:persediaan', '1-302', 'Persediaan Barang', 'asset', { std: true });

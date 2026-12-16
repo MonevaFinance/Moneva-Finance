@@ -30,6 +30,15 @@ export function render() {
       <div class="row wrap"><button class="btn primary">${t('Simpan')}</button>${b.mode === 'bendahara' ? `<button type="button" class="btn" data-org>${t('Data organisasi & LPJ')}</button>` : ''}<button type="button" class="btn" data-books>${icon('swap', 15)} ${t('Ganti / tambah buku')}</button></div></form>
       <hr class="sep"><div class="row wrap"><button class="btn danger sm" data-cleardata>${t('Kosongkan isi buku ini')}</button><button class="btn danger sm" data-delbook>${icon('trash', 14)} ${t('Hapus buku')}</button></div>`)}
 
+    ${b.mode === 'umkm' ? sec(t('Profil usaha untuk nota'), `<form data-biz class="stack" style="gap:6px">
+      <div class="row" style="gap:14px;align-items:center"><div class="logo-slot">${b.settings?.logo ? `<img src="${b.settings.logo}" alt="">` : icon('store', 26)}</div>
+        <div class="grow"><b>${t('Logo usaha')}</b><div class="note">${t('Tampil di nota digital. Gambar persegi lebih rapi.')}</div>
+        <div class="row mt" style="gap:6px"><label class="btn sm">${t('Pilih gambar')}<input type="file" accept="image/*" hidden data-logo></label>${b.settings?.logo ? `<button type="button" class="btn sm ghost" data-nologo>${t('Hapus')}</button>` : ''}</div></div></div>
+      <label class="field"><span>${t('Alamat')}</span><input class="input" name="address" value="${esc(b.settings?.address || '')}" placeholder="${t('mis. Jl. Melati No. 5, Bandung')}"></label>
+      <label class="field"><span>${t('No. WhatsApp usaha')}</span><input class="input" name="biz_phone" inputmode="tel" value="${esc(b.settings?.biz_phone || '')}" placeholder="08…"></label>
+      <label class="field"><span>${t('Pesan di bawah nota')}</span><input class="input" name="receipt_footer" value="${esc(b.settings?.receipt_footer || '')}" placeholder="${t('Terima kasih sudah berbelanja!')}"></label>
+      <button class="btn primary">${t('Simpan profil')}</button></form>`) : ''}
+
     ${sec(t('Notifikasi & pengingat'), line(t('Status izin'), perm === 'granted' ? `<span class="badge need">${t('Diizinkan')}</span>` : perm === 'denied' ? `<span class="badge red">${t('Diblokir browser')}</span>` : perm === 'unsupported' ? `<span class="badge">${t('Tidak didukung')}</span>` : `<button class="btn sm primary" data-perm>${t('Izinkan')}</button>`,
       t('Pengingat jatuh tempo tagihan, jadwal menabung, dan peringatan belanja impulsif muncul saat Moneva dibuka atau berjalan di latar (aplikasi terpasang).'))
       + (perm === 'granted' ? `<button class="btn sm mt" data-testnotif>${t('Kirim notifikasi uji')}</button>` : ''))}
@@ -55,6 +64,18 @@ export function render() {
 
 export function mount(el) {
   const app = () => import('../app.js');
+  const bf = el.querySelector('[data-biz]');
+  if (bf) {
+    const save = (patch) => { const b = db.book(); return db.updateBook(b.id, { settings: { ...(b.settings || {}), ...patch } }); };
+    bf.onsubmit = async (e) => { e.preventDefault(); const E = bf.elements; await save({ address: E.address.value.trim(), biz_phone: E.biz_phone.value.trim(), receipt_footer: E.receipt_footer.value.trim() }); toast(t('Profil usaha disimpan')); };
+    bf.querySelector('[data-logo]').onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      const { compressImage } = await import('../util.js');
+      const img = await compressImage(f, 240, 0.92, 'image/png');
+      await save({ logo: img.dataUrl }); toast(t('Logo disimpan'));
+    };
+    bf.querySelector('[data-nologo]')?.addEventListener('click', () => save({ logo: null }));
+  }
   el.querySelectorAll('[data-setlang]').forEach(x => x.onclick = async () => { setLang(x.dataset.setlang); (await app()).render(); });
   el.querySelectorAll('[data-settheme]').forEach(x => x.onclick = async () => { (await app()).setTheme(x.dataset.settheme); (await app()).render(); });
   el.querySelector('[data-install]').onclick = async () => {

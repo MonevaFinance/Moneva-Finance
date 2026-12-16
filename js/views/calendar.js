@@ -97,7 +97,7 @@ function billForm(b, date) {
       <div class="cols-2"><label class="field"><span>${t('Berulang')}</span><select class="input" name="repeat">${[['none', t('Sekali')], ['weekly', t('Mingguan')], ['monthly', t('Bulanan')], ['yearly', t('Tahunan')]].map(([k, l]) => `<option value="${k}" ${k === b.repeat ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label class="field"><span>${t('Ingatkan H-')}</span><input class="input" type="number" min="0" max="30" name="remind_days" value="${b.remind_days ?? 3}"></label></div>
       <div class="cols-2"><label class="field"><span>${t('Pihak terkait')}</span><input class="input" name="counterpart" value="${esc(b.counterpart || '')}"></label>
-        <label class="field"><span>${t('Dompet')}</span><select class="input" name="wallet_id">${db.rows('wallets').filter(w => !w.archived).map(w => `<option value="${w.id}" ${w.id === b.wallet_id ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label></div>
+        <label class="field"><span>${t('Dompet')}</span><select class="input" name="wallet_id">${db.cashWallets().map(w => `<option value="${w.id}" ${w.id === b.wallet_id ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label></div>
       <div class="row mt">${!isNew ? `<button type="button" class="btn danger" data-del>${icon('trash', 16)}</button>` : ''}<button class="btn primary grow">${t('Simpan')}</button></div></form>`,
     onMount: (el, close) => {
       let kind = b.kind;

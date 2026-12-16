@@ -117,7 +117,7 @@ async function createBook({ name, org, event, income, seed }) {
   if (seed) {
     const data = seedBook(book);
     if (data.settings) await db.updateBook(book.id, { settings: { ...data.settings, ...Object.fromEntries(Object.entries(settings).filter(([, v]) => v)) } });
-    for (const tbl of ['wallets', 'pockets', 'products', 'goals', 'budgets', 'bills', 'wishes', 'journals', 'transactions', 'ledger']) {
+    for (const tbl of ['wallets', 'pockets', 'products', 'goals', 'budgets', 'bills', 'wishes', 'journals', 'transactions', 'ledger', 'members', 'reimbursements', 'credits']) {
       if (data[tbl]?.length) await db.addMany(tbl, data[tbl]);
     }
   } else {

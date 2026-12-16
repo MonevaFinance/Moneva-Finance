@@ -33,7 +33,7 @@ export function walletBalance(w, list = txs()) {
   }
   return b;
 }
-export const totalBalance = () => sum(rows('wallets').filter(w => !w.archived), w => walletBalance(w));
+export const totalBalance = () => sum(rows('wallets').filter(w => !w.archived && w.kind !== 'receivable'), w => walletBalance(w));
 
 export function monthly(list, year) {
   const inc = Array(12).fill(0), exp = Array(12).fill(0);

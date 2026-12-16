@@ -137,7 +137,7 @@ export function download(name, blob) {
 }
 
 // Kompres gambar ke JPEG (untuk struk): mengembalikan {dataUrl, base64, mime}
-export async function compressImage(file, max = 1400, q = 0.82) {
+export async function compressImage(file, max = 1400, q = 0.82, type = 'image/jpeg') {
   const url = URL.createObjectURL(file);
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
   const s = Math.min(1, max / Math.max(img.width, img.height));
@@ -145,8 +145,8 @@ export async function compressImage(file, max = 1400, q = 0.82) {
   c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   URL.revokeObjectURL(url);
-  const dataUrl = c.toDataURL('image/jpeg', q);
-  return { dataUrl, base64: dataUrl.split(',')[1], mime: 'image/jpeg' };
+  const dataUrl = c.toDataURL(type, q);
+  return { dataUrl, base64: dataUrl.split(',')[1], mime: type };
 }
 
 export const blobToBase64 = (blob) => new Promise((res, rej) => {

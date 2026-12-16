@@ -10,12 +10,12 @@ const TYPE = { uuid: 'uuid', text: 'text', num: 'numeric', int: 'integer', bool:
 const DEFAULTS = {
   'transactions.date': 'now()', 'transactions.amount': '0', 'transactions.items': "'[]'::jsonb", 'transactions.created_by': 'auth.uid()',
   'journals.date': 'now()', 'journals.tags': "'[]'::jsonb", 'splits.date': 'now()', 'bills.paid': "'[]'::jsonb", 'bills.repeat': "'none'", 'bills.remind_days': '3',
-  'wallets.opening': '0', 'pockets.budget': '0', 'products.price': '0', 'products.cost': '0', 'goals.target': '0', 'budgets.amount': '0',
+  'wallets.opening': '0', 'products.stock': '0', 'products.min_stock': '0', 'members.active': 'true', 'reimbursements.status': "'pending'", 'reimbursements.date': 'now()', 'credits.status': "'open'", 'credits.date': 'now()', 'public_links.token': "encode(gen_random_bytes(16), 'hex')", 'public_links.active': 'true', 'pockets.budget': '0', 'products.price': '0', 'products.cost': '0', 'goals.target': '0', 'budgets.amount': '0',
 };
 const NOT_NULL = { 'transactions.type': 1, 'transactions.amount': 1, 'transactions.date': 1, 'wallets.name': 1, 'pockets.name': 1, 'categories.name': 1, 'products.name': 1, 'goals.name': 1, 'bills.title': 1, 'budgets.category': 1 };
 const col = (t, c, ty) => {
   let s = `  ${c} ${TYPE[ty]}`;
-  if (ty === 'bool') s += ' not null default false';
+  if (ty === 'bool') s += ` not null default ${DEFAULTS[`${t}.${c}`] || 'false'}`;
   else if (DEFAULTS[`${t}.${c}`]) s += ` default ${DEFAULTS[`${t}.${c}`]}`;
   if (NOT_NULL[`${t}.${c}`]) s += ' not null';
   return s;
@@ -155,6 +155,8 @@ create policy "receipts_insert" on storage.objects for insert to authenticated w
 create policy "receipts_update" on storage.objects for update to authenticated using (bucket_id = 'receipts' and public.can_edit_book(public.receipt_book(name)));
 create policy "receipts_delete" on storage.objects for delete to authenticated using (bucket_id = 'receipts' and public.can_edit_book(public.receipt_book(name)));
 `;
+
+sql += '\n' + fs.readFileSync(path.join(root, 'supabase/sql/public_features.sql'), 'utf8');
 
 const out = path.join(root, 'supabase/migrations/20261214000000_moneva_init.sql');
 fs.mkdirSync(path.dirname(out), { recursive: true });

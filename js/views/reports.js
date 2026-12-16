@@ -6,6 +6,8 @@ import { toast } from '../ui.js';
 import { esc, rp, pct, sum, toDate, download, fmtDate, mLong, addDays } from '../util.js';
 import { txs, isSale, cogsOf, rank, goalSaved, walletBalance, upcomingBills } from '../analytics.js';
 import { kindOf, UMKM } from '../personas.js';
+import { taxEstimate, TAX_ENTITIES, TAX_LIMIT, TAX_FREE_OP } from '../biz.js';
+import { linkCard, mountLinkCard } from './reimburse.js';
 
 let year = new Date().getFullYear();
 
@@ -15,8 +17,8 @@ export function render() {
   if (!years.includes(year)) years.unshift(year);
   const sheets = {
     personal: [t('Ringkasan (KPI, arus kas bulanan, kebutuhan vs keinginan + grafik)'), t('Transaksi (saldo berjalan, filter)'), t('Per Kategori (rumus SUMIFS + grafik donat)'), t('Pos Alokasi (alokasi vs terpakai + grafik)'), t('Target Tabungan (progres & setoran per bulan)')],
-    bendahara: [t('Ringkasan (KPI, arus kas + grafik)'), t('Buku Kas Umum (No. bukti BKM/BKK, saldo berjalan)'), t('Per Kategori'), t('Realisasi Anggaran (RAB vs realisasi + grafik)'), t('Buku Besar per akun'), t('Draf LPJ (rekap, saldo akhir, lembar tanda tangan)')],
-    umkm: [t('Ringkasan (KPI, penjualan bulanan, channel + grafik)'), t('Transaksi'), t('Per Kategori'), t('Penjualan per item (qty, HPP, laba)'), t('Analisis produk (margin + grafik)'), t('Laba Rugi sederhana')],
+    bendahara: [t('Ringkasan (KPI, arus kas + grafik)'), t('Buku Kas Umum (No. bukti BKM/BKK, saldo berjalan)'), t('Per Kategori'), t('Realisasi Anggaran (RAB vs realisasi + grafik)'), t('Iuran Anggota (rekap per bulan & tunggakan)'), t('Reimburse (pengajuan & status)'), t('Draf LPJ (rekap, saldo akhir, lembar tanda tangan)'), t('Siklus akuntansi lengkap: jurnal → buku besar → neraca saldo → neraca lajur → laporan keuangan → jurnal penutup')],
+    umkm: [t('Ringkasan (KPI, penjualan bulanan, channel + grafik)'), t('Transaksi'), t('Per Kategori'), t('Penjualan per item (qty, HPP, laba)'), t('Analisis produk (margin + grafik)'), t('Laba Rugi sederhana'), t('Stok & safety stock'), t('Kasbon pelanggan'), t('Estimasi PPh final UMKM'), t('Siklus akuntansi lengkap: jurnal → buku besar → neraca saldo → neraca lajur → laporan keuangan → jurnal penutup')],
   }[b.mode];
   return `<div class="page-h"><h1>${t('Laporan & Excel')}</h1><div class="r"><select class="input" data-year style="width:auto">${years.map(y => `<option ${y === year ? 'selected' : ''}>${y}</option>`).join('')}</select></div></div>
   <div class="grid g-wide-r">
@@ -28,7 +30,27 @@ export function render() {
       <p class="note">${t('Untuk Google Sheets: unggah file ke Google Drive lalu buka dengan Google Spreadsheet.')}</p>
     </section>
     <section class="card" id="print-area">${b.mode === 'personal' ? personalReport(b) : b.mode === 'bendahara' ? lpjPreview(b) : umkmReport(b)}</section>
-  </div>`;
+  </div>
+  ${b.mode === 'bendahara' ? `<div class="mt">${linkCard('transparency')}</div>` : ''}
+  ${b.mode === 'umkm' ? taxCard(b) : ''}`;
+}
+
+// Estimasi PPh final UMKM 0,5% (PP 55/2022 sebagaimana diubah PP 20/2026)
+function taxCard(b) {
+  const e = taxEstimate(year, b);
+  const other = e.entity === 'other';
+  return `<section class="card mt"><div class="card-h"><div><div class="t">${t('Estimasi Pajak UMKM {y}', { y: year })}</div><div class="s">${t('PPh final 0,5% dari omzet (peredaran bruto), sesuai PP 55/2022 sebagaimana diubah PP 20/2026.')}</div></div>
+    <div class="r"><select class="input" data-taxent style="width:auto">${Object.entries(TAX_ENTITIES).map(([k, v]) => `<option value="${k}" ${k === e.entity ? 'selected' : ''}>${t(v)}</option>`).join('')}</select></div></div>
+    <div class="grid g3" style="gap:10px"><div class="mini"><span class="caps">${t('Omzet {y}', { y: year })}</span><b class="num">${rp(e.total)}</b><small>${e.entity === 'op' ? t('Rp500 juta pertama bebas PPh') : t('tanpa batas bebas pajak')}</small></div>
+      <div class="mini"><span class="caps">${t('Perkiraan PPh final')}</span><b class="num">${other ? '—' : rp(e.tax)}</b><small>${other ? t('tidak memakai tarif 0,5%') : t('0,5% × omzet kena pajak')}</small></div>
+      <div class="mini"><span class="caps">${t('Batas omzet tarif final')}</span><b class="num">${pct(Math.min(1, e.total / TAX_LIMIT))}</b><small>${t('dari Rp4,8 miliar per tahun')}</small></div></div>
+    ${other ? `<div class="alert mt">${icon('alert', 20)}<div><b>${t('Tarif final 0,5% tidak lagi untuk badan ini')}</b><p>${t('Menurut PP 20/2026, tarif 0,5% hanya untuk orang pribadi, PT perorangan yang didirikan satu orang, dan koperasi. CV, firma, dan PT biasa memakai tarif umum (kecuali masih dalam masa transisi). Tanyakan ke konsultan pajak atau KPP.')}</p></div></div>` : `
+    <div class="table-wrap mt"><table class="tbl"><thead><tr><th>${t('Bulan')}</th><th class="n">${t('Omzet')}</th><th class="n">${t('Omzet kumulatif')}</th><th class="n">${t('Omzet kena pajak')}</th><th class="n">${t('PPh final 0,5%')}</th></tr></thead><tbody>
+      ${e.rows.map(r => `<tr><td>${mLong(r.m)}</td><td class="n">${rp(r.omzet)}</td><td class="n">${rp(r.cum)}</td><td class="n">${rp(r.base)}</td><td class="n"><b>${rp(r.tax)}</b></td></tr>`).join('')}
+    </tbody><tfoot><tr><td>${t('Total')}</td><td class="n">${rp(e.total)}</td><td></td><td class="n">${rp(sum(e.rows, r => r.base))}</td><td class="n">${rp(e.tax)}</td></tr></tfoot></table></div>`}
+    ${e.overLimit ? `<div class="alert mt">${icon('alert', 20)}<div><b>${t('Omzet melewati Rp4,8 miliar')}</b><p>${t('Tahun pajak berikutnya usaha ini tidak bisa lagi memakai tarif final 0,5%.')}</p></div></div>` : ''}
+    ${b.sector === 'jasa' ? `<p class="note mt">${t('Catatan: penghasilan dari pekerjaan bebas (mis. dokter, notaris, konsultan) tidak bisa memakai tarif final ini.')}</p>` : ''}
+    <p class="note mt">${t('Ini perkiraan dari omzet yang tercatat di Moneva (penjualan & pemasukan usaha, tanpa modal/pinjaman), bukan nasihat pajak. Cek ketentuan, cara setor, dan jadwal pelaporan di pajak.go.id atau konsultan pajak.')}</p></section>`;
 }
 
 function personalReport(b) {
@@ -93,6 +115,8 @@ function umkmReport(b) {
 export function mount(el) {
   const rer = () => { el.innerHTML = render(); mount(el); };
   el.querySelector('[data-year]').onchange = (e) => { year = Number(e.target.value); rer(); };
+  mountLinkCard(el);
+  el.querySelector('[data-taxent]')?.addEventListener('change', async (e) => { const b = db.book(); await db.updateBook(b.id, { settings: { ...(b.settings || {}), tax_entity: e.target.value } }); });
   el.querySelector('[data-xlsx]').onclick = async (e) => {
     const btn = e.currentTarget; btn.disabled = true; btn.innerHTML = `<span class="spinner"></span> ${t('Menyusun file…')}`;
     try {

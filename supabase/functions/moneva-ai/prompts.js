@@ -62,6 +62,35 @@ ${p.catalog?.length ? 'Katalog (nama:harga): ' + p.catalog.map(c => `${c.name}:$
     }, ['transactions']),
   },
 
+  statement: {
+    temperature: 0.1,
+    system: `Kamu membaca mutasi rekening bank / riwayat e-wallet Indonesia (PDF e-statement, tangkapan layar, atau foto) untuk aplikasi keuangan Moneva.
+Kembalikan SEMUA baris transaksi sebagai JSON {rows:[...]}. Aturan:
+- date format YYYY-MM-DD (lengkapi tahun dari periode dokumen bila baris hanya menulis tanggal/bulan).
+- description: teks keterangan asli yang ringkas (tanpa nomor referensi panjang).
+- amount: angka Rupiah positif bulat; type: "income" untuk uang masuk (CR/kredit/+), "expense" untuk uang keluar (DB/debit/−).
+- Abaikan baris saldo awal/akhir, total, dan header.
+- category: pilih SATU dari daftar kategori sesuai jenisnya yang paling cocok.
+- Jika dokumen bukan mutasi, kembalikan rows kosong dan isi "warning".`,
+    build: (p) => ({
+      text: `Kategori pengeluaran: ${(p.expense || []).join(', ')}.\nKategori pemasukan: ${(p.income || []).join(', ')}.\nTahun sekarang: ${new Date().getFullYear()}.`,
+      media: p.file ? [{ mime: p.mime || 'application/pdf', data: p.file }] : [],
+    }),
+    schema: OBJ({ rows: ARR(OBJ({ date: S('STRING'), description: S('STRING'), amount: S('NUMBER'), type: S('STRING', { enum: ['income', 'expense'] }), category: S('STRING') }, ['date', 'amount', 'type'])), warning: S('STRING') }, ['rows']),
+  },
+
+  categorize: {
+    temperature: 0.1,
+    system: `Kamu mengelompokkan baris mutasi bank/e-wallet Indonesia ke kategori keuangan.
+Untuk setiap baris (indeks, jenis, keterangan, nominal) pilih SATU kategori dari daftar sesuai jenisnya (income/expense). Kembalikan JSON {cats:[{i, category}]}.
+Gunakan petunjuk umum: QRIS/merchant makanan → makanan; GOJEK/GRAB → transportasi atau makanan sesuai keterangan; PLN/token → listrik; transfer masuk gaji → gaji; dst.`,
+    build: (p) => ({
+      text: `Kategori pengeluaran: ${(p.expense || []).join(', ')}.\nKategori pemasukan: ${(p.income || []).join(', ')}.\nBaris:\n${(p.rows || []).map(r => `${r.i}|${r.type}|${String(r.description).slice(0, 90)}|${r.amount}`).join('\n')}`,
+      media: [],
+    }),
+    schema: OBJ({ cats: ARR(OBJ({ i: S('INTEGER'), category: S('STRING') }, ['i', 'category'])) }, ['cats']),
+  },
+
   split: {
     temperature: 0.1,
     system: `Kamu membantu membagi tagihan patungan. Diberi daftar item struk (dengan indeks) dan daftar orang,

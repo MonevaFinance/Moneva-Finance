@@ -1,7 +1,7 @@
 {
   "name": "Moneva · Keuangan Pribadi, Bendahara & UMKM",
   "short_name": "Moneva",
-  "description": "Catat keuangan lewat struk & suara, jurnal mindful, target tabungan, dan laporan Excel estetik.",
+  "description": "Catat keuangan lewat struk & suara, jurnal mindful, target tabungan, dan laporan Excel otomatis.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -39,6 +39,30 @@
     {
       "name": "Kalender tagihan",
       "url": "./#/calendar"
+    },
+    {
+      "name": "Import mutasi",
+      "url": "./#/tx?import=1"
     }
-  ]
+  ],
+  "share_target": {
+    "action": "./share-target",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "files": [
+        {
+          "name": "file",
+          "accept": [
+            "image/*",
+            "application/pdf",
+            "text/csv",
+            ".csv"
+          ]
+        }
+      ]
+    }
+  }
 }

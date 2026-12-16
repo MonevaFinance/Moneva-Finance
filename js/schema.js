@@ -17,7 +17,7 @@ export const TABLES = {
   wallets: {
     book_id: 'uuid',
     name: 'text',
-    kind: 'text',          // cash | ewallet | bank | emergency | other
+    kind: 'text',          // cash | ewallet | bank | emergency | other | receivable (piutang kasbon, UMKM)
     opening: 'num',
     color: 'text',
     archived: 'bool',
@@ -45,6 +45,10 @@ export const TABLES = {
     category: 'text',
     price: 'num',
     cost: 'num',           // HPP per unit
+    track_stock: 'bool',   // pantau stok barang ini
+    stock: 'num',          // stok saat ini
+    min_stock: 'num',      // safety stock: batas peringatan restock
+    unit: 'text',          // pcs, porsi, kg, ...
     archived: 'bool',
   },
   transactions: {
@@ -68,6 +72,8 @@ export const TABLES = {
     customer: 'text',
     ref_no: 'text',        // no. bukti (BKM/BKK)
     receipt: 'text',       // path storage (cloud) atau data URL kecil (lokal)
+    link: 'text',          // tautan: member:<id> (iuran), credit:<id> (kasbon), reimb:<id> (reimburse)
+    period: 'text',        // iuran: 'YYYY-MM'
     created_by: 'uuid',
   },
   journals: {
@@ -139,6 +145,50 @@ export const TABLES = {
     kind: 'text',          // umum | penyesuaian
     template: 'text',      // jenis template penyesuaian (opsional)
     lines: 'json',         // [{acc, debit, credit}]
+  },
+  members: {
+    // Bendahara: anggota yang membayar iuran/uang kas bulanan
+    book_id: 'uuid',
+    name: 'text',
+    phone: 'text',
+    dues: 'num',           // nominal khusus; kosong = nominal iuran buku
+    since: 'text',         // mulai ditagih 'YYYY-MM'
+    active: 'bool',
+    note: 'text',
+  },
+  reimbursements: {
+    // Bendahara: pengajuan penggantian dana dari anggota (lewat link formulir)
+    book_id: 'uuid',
+    date: 'ts',
+    name: 'text',
+    phone: 'text',
+    amount: 'num',
+    note: 'text',
+    division: 'text',
+    photo: 'text',         // path di bucket 'reimburse'
+    status: 'text',        // pending | approved | rejected
+    review_note: 'text',
+    category: 'text',
+    tx_id: 'uuid',
+  },
+  credits: {
+    // UMKM: kasbon pelanggan (penjualan dicatat ke dompet piutang, pelunasan = transfer)
+    book_id: 'uuid',
+    date: 'ts',
+    customer: 'text',
+    phone: 'text',
+    amount: 'num',
+    due_date: 'date',
+    note: 'text',
+    tx_id: 'uuid',
+    status: 'text',        // open | paid
+  },
+  public_links: {
+    // Link publik: transparansi kas (baca-saja) & formulir reimburse
+    book_id: 'uuid',
+    kind: 'text',          // transparency | reimburse
+    token: 'text',
+    active: 'bool',
   },
   budgets: {
     // Bendahara: RAB per akun ; Personal: batas per kategori

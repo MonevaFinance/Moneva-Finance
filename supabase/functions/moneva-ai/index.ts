@@ -1,6 +1,7 @@
 // Supabase Edge Function: moneva-ai
 // Memanggil Google Gemini untuk: scan struk (receipt), perintah suara (voice),
-// split bill, asisten keuangan (assistant), dan refleksi jurnal (reflect).
+// split bill, asisten keuangan (assistant), refleksi jurnal (reflect),
+// baca mutasi bank/e-wallet (statement), dan pengelompokan mutasi (categorize).
 // API key Gemini disimpan sebagai secret di server, tidak pernah dikirim ke browser.
 //
 // Secret yang dibutuhkan:
@@ -20,7 +21,7 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
-const MAX_BODY = 12 * 1024 * 1024; // 12 MB (foto struk & rekaman suara dalam base64)
+const MAX_BODY = 12 * 1024 * 1024; // 12 MB (foto struk, rekaman suara, PDF mutasi dalam base64)
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });

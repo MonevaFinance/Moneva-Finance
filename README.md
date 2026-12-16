@@ -5,8 +5,8 @@ Moneva adalah satu aplikasi keuangan *all-in-one* yang ringan, estetik, dan bisa
 | Mode | Untuk siapa | Isi utama |
 |---|---|---|
 | **Personal** | Mahasiswa, pekerja, siapa saja | Multi-dompet, pos alokasi (uang jajan, tabungan, beli buku…), jurnal emosi, peringatan belanja impulsif/FOMO, target tabungan bergamifikasi |
-| **Bendahara** | Organisasi, UKM kampus, kepanitiaan | Buku Kas Umum (BKM/BKK), RAB vs realisasi, buku besar, draf LPJ siap cetak |
-| **UMKM** | Kuliner (F&B), Retail & toko online, Jasa | Kasir cepat, katalog + HPP, penjualan bulanan, channel, margin, jam & hari ramai, rekomendasi *next move* |
+| **Bendahara** | Organisasi, UKM kampus, kepanitiaan | Buku Kas Umum (BKM/BKK), iuran anggota, reimburse lewat link, link transparansi kas, RAB vs realisasi, akuntansi lengkap, draf LPJ siap cetak |
+| **UMKM** | Kuliner (F&B), Retail & toko online, Jasa | Kasir cepat, stok & safety stock, kasbon, nota digital WhatsApp, target harian & titik impas, estimasi PPh final, rekomendasi *next move* |
 
 ## Fitur
 
@@ -14,6 +14,8 @@ Moneva adalah satu aplikasi keuangan *all-in-one* yang ringan, estetik, dan bisa
 - **Scan struk (OCR AI)**: foto struk → nominal, tanggal, item, pajak/servis terisi otomatis.
 - **Perintah suara**: "Kemarin makan siang 35 ribu, terus isi bensin 20 ribu" → dua transaksi. Memakai pengenal suara bawaan browser + Gemini; tanpa AI tetap jalan dengan pengurai lokal.
 - **Smart split bill**: per item, pajak & servis proporsional, bisa dibagi dengan instruksi teks/suara ("Andi ayam bakar, nasi berdua sama Sari"), lalu dibagikan ke grup chat dan otomatis membuat pengingat tagih di kalender.
+- **Import mutasi bank / e-wallet**: CSV dibaca di perangkat; PDF e-statement atau tangkapan layar dibaca Mobi. Ada pratinjau, pilihan kategori, dan penanda duplikat.
+- **Bagikan ke Moneva** (Android, setelah aplikasi dipasang): dari galeri, pilih Bagikan → Moneva; foto struk langsung dibaca, PDF/CSV masuk ke import mutasi.
 - **Multi-dompet & pos alokasi**: Tunai, e-wallet, rekening, dana darurat + pos/amplop yang bisa dibuat sendiri.
 
 **Mindful finance**
@@ -21,6 +23,20 @@ Moneva adalah satu aplikasi keuangan *all-in-one* yang ringan, estetik, dan bisa
 - **Peringatan impulsif** (berbasis aturan, tetap jalan tanpa AI): lonjakan belanja "keinginan", transaksi larut malam (22.00–04.00), jurnal stres yang diikuti belanja di atas biasa, pos terlampaui, porsi keinginan melewati batas.
 - Daftar keinginan dengan **jeda pikir** (cooling-off) 1–30 hari.
 - Target tabungan dengan cincin progres, bintang milestone, streak mingguan, level, dan konfeti.
+
+**Bendahara**
+- **Iuran kas bulanan**: daftar anggota (bisa tempel daftar nama), nominal khusus per anggota, rekap per bulan, tunggakan otomatis, dan pengingat WhatsApp berisi rinciannya.
+- **Reimburse lewat link**: anggota mengisi formulir publik (`share.html#r=…`) beserta foto nota tanpa akun; bendahara menyetujui/menolak, lalu pengeluaran tercatat otomatis di BKU lengkap dengan foto nota.
+- **Link transparansi kas** (`share.html#t=…`): halaman baca-saja berisi saldo, pemasukan, pengeluaran per akun & bidang, dan daftar transaksi. Link bisa diganti atau dimatikan kapan saja.
+
+**UMKM**
+- **Stok & safety stock**: stok berkurang otomatis dari Kasir Cepat, peringatan saat stok menyentuh batas aman (dengan saran dari rata-rata penjualan), restock sekaligus mencatat pembelian.
+- **Kasbon pelanggan**: pilih "Kasbon (bayar nanti)" di kasir; penjualan masuk dompet *Piutang Kasbon*, pelunasan bisa dicicil, jatuh tempo & pengingat WhatsApp.
+- **Nota digital**: gambar nota dengan logo usaha, siap dibagikan atau dikirim lewat WhatsApp.
+- **Target hari ini & titik impas**: dari biaya tetap dan margin kontribusi, "perlu jual N porsi lagi".
+- **Estimasi PPh final UMKM 0,5%** sesuai PP 55/2022 jo. PP 20/2026 (Rp500 juta pertama bebas untuk orang pribadi, batas Rp4,8 miliar). Perkiraan, bukan nasihat pajak.
+
+**Rekap mingguan Mobi**: gambar bergaya *story* 1080×1920 berisi ringkasan 7 hari terakhir, siap dibagikan.
 
 **Kalender finansial**: tagihan, cicilan, utang, piutang (berulang mingguan/bulanan/tahunan), tombol bayar yang langsung mencatat transaksi, dan notifikasi H-n.
 
@@ -64,6 +80,10 @@ js/analytics.js                            agregat, deteksi impulsif, next move
 js/charts.js, js/covers.js, js/icons.js    grafik SVG, ilustrasi sampul, ikon
 js/xlsx.js, js/export.js, js/export-acc.js penulis Excel + isi laporan per mode + lembar akuntansi
 js/accounting.js                           mesin siklus akuntansi (jurnal → laporan → penutupan)
+js/biz.js                                  logika stok, kasbon, iuran, titik impas, estimasi pajak
+js/nota.js, js/story.js                    nota digital & rekap mingguan (gambar)
+js/export-extra.js                         lembar Excel iuran, reimburse, stok, kasbon, pajak
+share.html, js/share.js                    halaman publik: transparansi kas & formulir reimburse
 assets/brand                               logo & maskot Mobi
 js/scenes.js                               ilustrasi sampul (vektor, siang/malam)
 js/ai.js, js/ai-prompts.js                 klien AI & prompt Gemini
@@ -86,7 +106,7 @@ Tidak ada `npm install` dan tidak ada proses build. Pilih **Isi dengan data cont
 ## Menyiapkan Supabase
 
 1. Buat proyek di [supabase.com](https://supabase.com) (paket gratis cukup).
-2. Jalankan isi `supabase/migrations/20261214000000_moneva_init.sql` lalu `20261214120000_moneva_accounting.sql` di **SQL Editor** (atau `supabase db push`).
+2. Jalankan berurutan di **SQL Editor** (atau `supabase db push`): `20261214000000_moneva_init.sql`, `20261214120000_moneva_accounting.sql`, `20261216000000_moneva_features.sql`. File ketiga menambah tabel iuran, reimburse, kasbon, link publik, kolom stok, bucket `reimburse`, dan fungsi publik untuk halaman `share.html`.
 3. Deploy Edge Function: `supabase functions deploy moneva-ai` (atau buat fungsi bernama `moneva-ai` di dashboard dengan isi folder `supabase/functions/moneva-ai`).
 4. Buat API key Gemini di [Google AI Studio](https://aistudio.google.com/apikey), lalu simpan sebagai secret: **Edge Functions → Secrets → `GEMINI_API_KEY`**. Opsional: `GEMINI_MODEL` (default `gemini-3.6-flash,gemini-3.5-flash-lite`).
 5. **Authentication → URL Configuration**: isi *Site URL* dengan alamat GitHub Pages aplikasi (mis. `https://monevafinance.github.io/Moneva-Finance/`).
